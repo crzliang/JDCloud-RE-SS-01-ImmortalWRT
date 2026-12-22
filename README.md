@@ -2,7 +2,7 @@
 
 面向 **JDCloud RE-SS-01（Qualcomm IPQ6000 / IPQ6018）** 的 ImmortalWrt 自编译固件仓库。当前已适配并编译 **Linux 6.18.67**，采用上游 QCA **PPE/EDMA 有线硬件加速 + NSS Wi-Fi offload** 架构，并保留 PassWall2、NetBird、MaoFan 主题/仪表盘和简体中文界面。
 
-> 当前 6.18.67 已完成完整编译与固件打包；实机启动、有线/无线、PPE/NSS offload 等仍需刷机验证。
+> 当前 6.18.67 已基于合并上游 `owrt` 后的 `main` 完成完整编译与固件打包；实机启动、有线/无线、PPE/NSS offload 等仍需刷机验证。
 
 ## 分支说明（原始说明）
 
@@ -39,6 +39,8 @@
 | telephony | <https://github.com/openwrt/telephony.git> | `06feffc2c154993f555b43756ef7db6dd7e58225` |
 | video | <https://github.com/openwrt/video.git> | `55ed35b106afe87ce287fc5362509460d395a80f` |
 
+注：合并上游 `owrt` 时保留了本仓库的 5-feed 配置，未采用上游的 `VIKINGYFY/routing`、`telephony` 分叉及 PON feed。
+
 ### 第三方与新增核心包来源
 
 | 仓库 | 地址 | 固定提交 / 版本 | 集成位置 |
@@ -58,9 +60,9 @@
 | Target / Subtarget | `qualcommax` / `ipq60xx` |
 | Device | `jdcloud_re-ss-01`（JDCloud RE-SS-01） |
 | 内核 | Linux **6.18.67** |
-| 内核 vermagic | `116163e822ce18440fe373fee98d2ddf` |
-| 固件构建 revision | `r0-47ca903`（以 `version.buildinfo` / `profiles.json` 为准） |
-| 预装软件包总数 | **314**（63 个功能增强包 + 251 个系统/6.18 基础包） |
+| 内核 vermagic | `9e0910042c035e4a796baae729e9b498` |
+| 固件构建 revision | `r45385-f5ea08d3cb`（以 `version.buildinfo` / `profiles.json` 为准） |
+| 预装软件包总数 | **320**（63 个功能增强包 + 257 个系统/6.18 基础包） |
 | 镜像文件名 | 自动带内核版本，如 `immortalwrt-k6.18.67-qualcommax-ipq60xx-jdcloud_re-ss-01-squashfs-sysupgrade.bin` |
 | rootfs 内核模块 | 仅 `/lib/modules/6.18.67`（171 个 `.ko`） |
 
@@ -74,7 +76,7 @@
 - **Wi-Fi offload**：`kmod-nss-wifi-drv` + `nss-firmware-ipq60xx`（12.5 固件）+ `ath11k-firmware-ipq6018-ddwrt`，配合 mac80211/ath11k NSS 补丁；服务为 `/etc/init.d/nss-wifi`（默认 `offload=1`）。
 - **mac80211**：升级到 backports **7.2**（`kmod-mac80211 6.18.67.7.2-r84`）并启用 `ATH11K_NSS_WIFI`。
 
-相对 6.12 构建，6.18 manifest 新增 16 个包：
+相对 6.12.123 构建，合并上游 `owrt` 后的 6.18 manifest（320 包）净变化为**新增 29 个、移除 33 个**。其中 6.18 架构/硬件加速直接新增 16 个：
 
 ```text
 ath11k-firmware-ipq6018-ddwrt dcb kmod-nft-bridge kmod-nss-wifi-drv
@@ -83,7 +85,19 @@ kmod-sched-flower kmod-sched-mqprio kmod-sched-mqprio-common kmod-sched-prio
 luci-app-qca-ppe-qos luci-i18n-qca-ppe-qos-zh-cn qca-ppe-qos tc-tiny
 ```
 
-移除 26 个旧架构包（主要是旧 NSS/SSDK）：
+合并上游核心/feed 更新还带来 13 个新增包：
+
+```text
+fullconenat-sonic kmod-fs-ntfs kmod-nf-conntrack-bridge
+libblobmsg-json20261127 libjson-script20261127 libubox20261127 libubus20261123
+libucode20261009 libustream-openssl20260708
+luci-app-fullconenat-sonic luci-app-router-tool
+luci-i18n-fullconenat-sonic-zh-cn luci-i18n-router-tool-zh-cn
+```
+
+以及 7 个被新版本替代的旧条目：`kmod-nft-fullcone`、`libblobmsg-json20260213`、`libjson-script20260213`、`libubox20260213`、`libubus20251202`、`libucode20230711`、`libustream-openssl20201210`。
+
+移除 26 个旧 NSS/SSDK 架构包：
 
 ```text
 ath11k-firmware-ipq6018 kmod-qca-ssdk nss-eip-firmware kmod-lib-crc32c kmod-nf-log6
@@ -96,7 +110,7 @@ pppoe,pptp,qdisc,tun6rd,tunipip6,vlan-mgr,vxlanmgr,wifi-meshmgr}
 
 ## 功能增强包（63 个）
 
-当前 6.18 镜像完整保留以下 63 个功能及依赖包（其余 251 个为系统与 6.18 基础包）。
+当前 6.18 镜像完整保留以下 63 个功能及依赖包（其余 257 个为系统与 6.18 基础包）。
 
 ### PassWall2 及依赖（42 个）
 
@@ -125,11 +139,11 @@ pppoe,pptp,qdisc,tun6rd,tunipip6,vlan-mgr,vxlanmgr,wifi-meshmgr}
 - **内核**：`target/linux/generic`、`target/linux/qualcommax` 同步自上游 `VIKINGYFY/immortalwrt` 6.18 栈，包含 6.18.67 补丁集、原生 PPE/EDMA 驱动、6.18 版 `ipq6000-re-ss-01.dts`（PPE/EDMA 节点）及 base-files；`KERNEL_PATCHVER:=6.18`。
 - **mac80211**：同步上游 backports 7.2 与 NSS Wi-Fi 补丁（`package/kernel/mac80211`）。
 - **核心包同步**：`package/kernel/linux`、`package/kernel/gpio-button-hotplug`、`package/kernel/nat46`、`package/firmware/ath11k-firmware` 同步上游 6.18 版本；新增 `package/qca-nss`、`package/network/config/qca-ppe-qos`、`package/emortal/luci-app-qca-ppe-qos`。
-- **移除旧架构**：删除旧 `package/kernel/qca-ssdk`、旧 `nss_packages`/`sqm_scripts_nss` feed 及旧 6.12 NSS ECM 补丁；保留 `package/kernel/qca-nss-dp` 仅为兼容旧源码目录但未选中进入固件。
+- **移除旧架构**：删除旧 `package/kernel/qca-ssdk`、`package/kernel/qca-nss-dp`、旧 `nss_packages`/`sqm_scripts_nss` feed 及旧 6.12 NSS ECM 补丁。
 - **6.18 symvers 修复**：`include/kernel.mk` 的 `collect_module_symvers` 增加按 `modules.order` 匹配 `Module.symvers`（6.18 modpost 输出模块 basename），确保 `ath11k.ko` 能解析 `nss-wifi-drv` 导出的 `nss_wifi_*` 符号。
 - **qca-ppe-qos 依赖**：启用 `kmod-sched-act-pedit`、`kmod-sched-ets` 等调度模块。
 - **镜像文件名带内核版本**：`include/image.mk` 在 `IMG_PREFIX` 中加入 `k$(LINUX_VERSION)`。
-- **功能包本地补丁**：`package/utils/ucode/patches/130-fix-const-warnings-for-glibc.patch`；`feeds/luci/luci.mk` 的 `LUCI_UT_MIN_UCODE=2026.01.01`；`feeds/packages/net/sing-box/Makefile` 默认关闭 `SING_BOX_BUILD_NAIVE_OUTBOUND`（后两项在 `feeds/` 内，重新拉取 feeds 后需重新应用）。
+- **功能包本地补丁**：`feeds/luci/luci.mk` 的 `LUCI_UT_MIN_UCODE=2026.01.01`；`feeds/packages/net/sing-box/Makefile` 默认关闭 `SING_BOX_BUILD_NAIVE_OUTBOUND`（均在 `feeds/` 内，重新拉取 feeds 后需重新应用）。合并后 ucode 已升级到 2026.12.13，旧的 glibc const 补丁不再需要。
 
 ## 编译方法
 
@@ -157,9 +171,9 @@ unshare --user --map-root-user make -j4
 
 | 文件 | SHA256 |
 |---|---|
-| `immortalwrt-k6.18.67-qualcommax-ipq60xx-jdcloud_re-ss-01-squashfs-sysupgrade.bin`（约 60 MB，已有系统升级） | `b5fa501e7ebd4d7cd7ad67d7b6ca18a6846e70ad9661a5e4401aac6fd801f7d0` |
-| `immortalwrt-k6.18.67-qualcommax-ipq60xx-jdcloud_re-ss-01-squashfs-factory.bin`（约 60 MB，首次刷入/U-Boot 恢复） | `1826d38819f9d3711099bb42a5f5768c82b719bb428dd64d715562b3ebf3a47b` |
-| `immortalwrt-k6.18.67-qualcommax-ipq60xx-jdcloud_re-ss-01-initramfs-uImage.itb`（约 61 MB） | `743c1472acdfcc6e053e4f4b3479c2ea9cb6e582dcf4d608166331c27947e571` |
+| `immortalwrt-k6.18.67-qualcommax-ipq60xx-jdcloud_re-ss-01-squashfs-sysupgrade.bin`（约 60 MB，已有系统升级） | `5dd881cf96d13158c5d981a0878802eba5157d2e087befe7d6a68205763143ec` |
+| `immortalwrt-k6.18.67-qualcommax-ipq60xx-jdcloud_re-ss-01-squashfs-factory.bin`（约 60 MB，首次刷入/U-Boot 恢复） | `b923df88a17841938eb177c03c417b9a7556421d642e5e83927171c5a14bab9b` |
+| `immortalwrt-k6.18.67-qualcommax-ipq60xx-jdcloud_re-ss-01-initramfs-uImage.itb`（约 61 MB） | `083cc2ae34e21463e4ca6e0ee2582c1db4a6b85037e3dfb18849508351c82eef` |
 
 另附 `sha256sums`、`*.manifest`、`profiles.json`、`config.buildinfo`、`feeds.buildinfo`、`version.buildinfo`。
 
@@ -167,7 +181,7 @@ unshare --user --map-root-user make -j4
 scp bin/targets/qualcommax/ipq60xx/immortalwrt-k6.18.67-qualcommax-ipq60xx-jdcloud_re-ss-01-squashfs-sysupgrade.bin root@192.168.1.1:/tmp/
 ssh root@192.168.1.1
 sha256sum /tmp/immortalwrt-k6.18.67-qualcommax-ipq60xx-jdcloud_re-ss-01-squashfs-sysupgrade.bin
-# b5fa501e7ebd4d7cd7ad67d7b6ca18a6846e70ad9661a5e4401aac6fd801f7d0
+# 5dd881cf96d13158c5d981a0878802eba5157d2e087befe7d6a68205763143ec
 sysupgrade -v /tmp/immortalwrt-k6.18.67-qualcommax-ipq60xx-jdcloud_re-ss-01-squashfs-sysupgrade.bin
 ```
 
@@ -176,7 +190,7 @@ sysupgrade -v /tmp/immortalwrt-k6.18.67-qualcommax-ipq60xx-jdcloud_re-ss-01-squa
 ```sh
 uname -a                                # Linux ... 6.18.67
 ubus call system board                  # kernel 6.18.67, target qualcommax/ipq60xx
-apk info --manifest | wc -l             # 314
+apk info --manifest | wc -l             # 320
 apk info -e luci-app-passwall2 luci-app-netbird luci-theme-maofan qca-ppe-qos \
   luci-app-qca-ppe-qos kmod-nss-wifi-drv nss-firmware ath11k-firmware-ipq6018-ddwrt \
   luci-i18n-base-zh-cn xray-core sing-box netbird
