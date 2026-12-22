@@ -21,10 +21,11 @@
 | 项目 | 地址/来源 | 说明 |
 |---|---|---|
 | 当前定制仓库 | <https://github.com/crzliang/JDCloud-RE-SS-01-ImmortalWRT> | 本仓库 origin |
-| 原始 ImmortalWrt 分支 | <https://github.com/VIKINGYFY/immortalwrt> | 基于其 `main` 分支 |
-| 6.18 内核与高通目标栈 | <https://github.com/VIKINGYFY/immortalwrt> `main`（`5acc510`） | `target/linux/generic`、`target/linux/qualcommax`、PPE/EDMA 驱动、6.18 DTS、6.18 补丁集 |
+| 原始 ImmortalWrt 分支 | <https://github.com/VIKINGYFY/immortalwrt> | 基于其默认分支 `owrt`（`main` 为高通专用旧 NSS 分支） |
+| 6.18 内核与高通目标栈 | <https://github.com/VIKINGYFY/immortalwrt> `owrt`（`5acc510`） | `target/linux/generic`、`target/linux/qualcommax`、PPE/EDMA 驱动、6.18 DTS、6.18 补丁集 |
 | 内核源码 | <https://www.kernel.org/> | **Linux 6.18.67**，SHA256 `5101aecb9198c8153f6915b5f5186333b8e5f01b7f19ae465f39c14dc3a0a54c` |
 | 参考上游 | <https://github.com/openwrt/openwrt>、<https://github.com/immortalwrt/immortalwrt> | OpenWrt/ImmortalWrt 上游代码与 6.18 适配参考 |
+| 上游合并状态 | 本地 `upstream` remote | 已合并 `upstream/owrt` `5acc510`（merge commit `d04c1e6a76`）；后续 `git fetch upstream owrt && git merge upstream/owrt` 即可同步 |
 
 ### 软件源（feeds）及固定提交
 
@@ -45,7 +46,7 @@
 | PassWall2 | <https://github.com/Openwrt-Passwall/openwrt-passwall2> | `432261c`（`luci-app-passwall2` 26.12.1-r1） | `package/luci-app-passwall2/` |
 | NetBird LuCI | <https://github.com/looong-cat/luci-app-netbird> | `5006f38`（v0.2.2） | `package/luci-app-netbird/` |
 | MaoFan 主题/仪表盘 | <https://github.com/huladabang/luci-theme-maofan> | `b462e42`（v1.3.2） | `package/maofan/` |
-| NSS 固件/Wi-Fi 驱动 | <https://github.com/VIKINGYFY/immortalwrt> `package/qca-nss` | 随上游 `main` | `package/qca-nss/{nss-firmware,nss-wifi-drv}/` |
+| NSS 固件/Wi-Fi 驱动 | <https://github.com/VIKINGYFY/immortalwrt> `package/qca-nss` | 随上游 `owrt` | `package/qca-nss/{nss-firmware,nss-wifi-drv}/` |
 | PPE 硬件 QoS | <https://github.com/VIKINGYFY/immortalwrt> `package/network/config/qca-ppe-qos`、`package/emortal/luci-app-qca-ppe-qos` | 20261220 / 20261122 | 已复制进 `package/` |
 
 第三方包已复制进源码树，不依赖公共 SourceForge/官方 snapshot 软件源；公共源与本自编译固件的内核/ABI 不匹配，不能混用或 `apk upgrade`。
