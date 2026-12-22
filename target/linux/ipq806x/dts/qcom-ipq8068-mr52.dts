@@ -77,7 +77,6 @@
 	status = "okay";
 
 	qcom,id = <2>;
-	mdiobus = <&mdio0>;
 
 	phy-mode = "sgmii";
 	phy-handle = <&phy0>;
@@ -90,7 +89,6 @@
 	status = "okay";
 
 	qcom,id = <3>;
-	mdiobus = <&mdio_gpio0>;
 
 	phy-mode = "sgmii";
 	phy-handle = <&phy4>;
@@ -188,6 +186,21 @@
 			input;
 		};
 	};
+
+	mdio_gpio0_pins: mdio_gpio0_pins {
+		mux {
+			pins = "gpio0", "gpio1";
+			function = "gpio";
+			drive-strength = <2>;
+			bias-pull-down;
+			output-low;
+		};
+
+		clk {
+			pins = "gpio1";
+			input-disable;
+		};
+	};
 };
 
 &soc {
@@ -198,7 +211,7 @@
 
 		status = "okay";
 
-		pinctrl-0 = <&mdio0_pins_active>, <&phy_active>;
+		pinctrl-0 = <&mdio_gpio0_pins>, <&phy_active>;
 		pinctrl-names = "default";
 
 		gpios = <&qcom_pinmux 1 GPIO_ACTIVE_HIGH
@@ -218,19 +231,29 @@
 	};
 };
 
+&art_nvmem {
+	cal_art_1000: calibration@1000 {
+		reg = <0x1000 0x844>;
+	};
+
+	precal_art_9000: pre-calibration@9000 {
+		reg = <0x9000 0x2f20>;
+	};
+};
+
 &wifi0 {
-	nvmem-cells = <&mac_address 4>;
-	nvmem-cell-names = "mac-address";
+	nvmem-cells = <&cal_art_1000>, <&mac_address 4>;
+	nvmem-cell-names = "calibration", "mac-address";
 };
 
 &wifi1 {
-	nvmem-cells = <&mac_address 3>;
-	nvmem-cell-names = "mac-address";
+	nvmem-cells = <&precal_art_5000>, <&mac_address 3>;
+	nvmem-cell-names = "pre-calibration", "mac-address";
 };
 
 &wifi2 {
-	nvmem-cells = <&mac_address 2>;
-	nvmem-cell-names = "mac-address";
+	nvmem-cells = <&precal_art_9000>, <&mac_address 2>;
+	nvmem-cell-names = "pre-calibration", "mac-address";
 };
 
 &hs_phy_0 {

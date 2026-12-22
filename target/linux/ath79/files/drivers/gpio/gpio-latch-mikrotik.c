@@ -43,7 +43,7 @@ static void gpio_latch_unlock(struct gpio_latch_chip *glc, bool disable)
 		mutex_unlock(&glc->latch_mutex);
 
 	if (disable)
-		glc->latch_enabled = true;
+		glc->latch_enabled = false;
 
 	mutex_unlock(&glc->mutex);
 }
@@ -61,7 +61,7 @@ gpio_latch_get(struct gpio_chip *gc, unsigned offset)
 	return ret;
 }
 
-static void
+static int
 gpio_latch_set(struct gpio_chip *gc, unsigned offset, int value)
 {
 	struct gpio_latch_chip *glc = gpiochip_get_data(gc);
@@ -76,6 +76,7 @@ gpio_latch_set(struct gpio_chip *gc, unsigned offset, int value)
 	gpio_latch_lock(glc, enable_latch);
 	gpiod_set_raw_value_cansleep(glc->gpios[offset], value);
 	gpio_latch_unlock(glc, disable_latch);
+	return 0;
 }
 
 static int

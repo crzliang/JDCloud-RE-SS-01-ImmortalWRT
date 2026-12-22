@@ -6,6 +6,7 @@
 
 / {
 	aliases {
+		label-mac-device = &ethernet0;
 		led-boot = &led_power;
 		led-failsafe = &led_fault;
 		led-running = &led_power;
@@ -43,31 +44,6 @@
 		};
 	};
 
-	sfp0: sfp-p49 {
-		compatible = "sff,sfp";
-		los-gpio = <&gpio1 11 GPIO_ACTIVE_HIGH>;
-		mod-def0-gpio = <&gpio1 12 GPIO_ACTIVE_LOW>;
-		tx-disable-gpio = <&gpio1 10 GPIO_ACTIVE_HIGH>;
-	};
-	sfp1: sfp-p50 {
-		compatible = "sff,sfp";
-		los-gpio = <&gpio1 14 GPIO_ACTIVE_HIGH>;
-		mod-def0-gpio = <&gpio1 21 GPIO_ACTIVE_LOW>;
-		tx-disable-gpio = <&gpio1 13 GPIO_ACTIVE_HIGH>;
-	};
-	sfp2: sfp-p51 {
-		compatible = "sff,sfp";
-		los-gpio = <&gpio1 23 GPIO_ACTIVE_HIGH>;
-		mod-def0-gpio = <&gpio1 25 GPIO_ACTIVE_LOW>;
-		tx-disable-gpio = <&gpio1 22 GPIO_ACTIVE_HIGH>;
-	};
-	sfp3: sfp-p52 {
-		compatible = "sff,sfp";
-		los-gpio = <&gpio1 27 GPIO_ACTIVE_HIGH>;
-		mod-def0-gpio = <&gpio1 28 GPIO_ACTIVE_LOW>;
-		tx-disable-gpio = <&gpio1 26 GPIO_ACTIVE_HIGH>;
-	};
-
 	ubi-concat {
 		compatible = "mtd-concat";
 		devices = <&ubiconcat0 &ubiconcat1>;
@@ -87,6 +63,11 @@
 
 &ecc0 {
 	status = "okay";
+};
+
+&ethernet0 {
+	nvmem-cells = <&macaddr_ubootenv_ethaddr 0>;
+	nvmem-cell-names = "mac-address";
 };
 
 &spi0 {
@@ -109,6 +90,14 @@
 			partition@e0000 {
 				label = "u-boot-env";
 				reg = <0xe0000 0x10000>;
+
+				nvmem-layout {
+					compatible = "u-boot,env";
+
+					macaddr_ubootenv_ethaddr: ethaddr {
+						#nvmem-cell-cells = <1>;
+					};
+				};
 			};
 			partition@f0000 {
 				label = "u-boot-env2";

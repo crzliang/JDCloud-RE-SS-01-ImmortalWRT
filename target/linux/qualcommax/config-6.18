@@ -63,6 +63,7 @@ CONFIG_BUILTIN_RETURN_ADDRESS_STRIPS_PAC=y
 # CONFIG_CLK_X1E80100_TCSRCC is not set
 # CONFIG_CLK_X1P42100_GPUCC is not set
 CONFIG_CLONE_BACKWARDS=y
+# Share blocking DMA allocations without a large fixed pool on low-memory boards.
 CONFIG_CMA=y
 CONFIG_CMA_ALIGNMENT=8
 CONFIG_CMA_AREAS=7

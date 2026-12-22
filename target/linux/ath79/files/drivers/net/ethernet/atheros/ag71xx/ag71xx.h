@@ -15,7 +15,6 @@
 #define __AG71XX_H
 
 #include <linux/kernel.h>
-#include <linux/version.h>
 #include <linux/module.h>
 #include <linux/init.h>
 #include <linux/types.h>
@@ -160,6 +159,7 @@ struct ag71xx {
 	u16			rx_buf_size;
 	u8			rx_buf_offset;
 	u8			tx_hang_workaround:1;
+	u8			builtin_switch:1;
 
 	struct net_device	*dev;
 	struct platform_device  *pdev;

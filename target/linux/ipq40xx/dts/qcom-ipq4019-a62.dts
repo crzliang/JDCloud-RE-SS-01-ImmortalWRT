@@ -52,13 +52,11 @@
 	};
 
 	aliases {
-		// TODO: Verify if the ethernet0 alias is needed
-		ethernet0 = &gmac;
 		led-boot = &led_status_green;
 		led-failsafe = &led_status_green;
 		led-running = &led_status_green;
 		led-upgrade = &led_status_green;
-		label-mac-device = &swport4;
+		label-mac-device = &gmac;
 	};
 
 	leds {
@@ -98,10 +96,6 @@
 };
 
 &prng {
-	status = "okay";
-};
-
-&crypto {
 	status = "okay";
 };
 
@@ -194,10 +188,6 @@
 	status = "okay";
 };
 
-&cryptobam {
-	status = "okay";
-};
-
 &usb2 {
 	status = "okay";
 };
@@ -219,7 +209,7 @@
 		ieee80211-freq-limit = <5170000 5350000>;
 		nvmem-cell-names = "pre-calibration";
 		nvmem-cells = <&precal_art_9000>;
-		qcom,ath10k-calibration-variant = "OM-A62";
+		qcom,calibration-variant = "OM-A62";
 	};
 };
 
@@ -229,6 +219,9 @@
 
 &gmac {
 	status = "okay";
+
+	nvmem-cell-names = "mac-address";
+	nvmem-cells = <&macaddr_gmac0>;
 };
 
 &switch {
@@ -238,9 +231,6 @@
 &swport4 {
 	status = "okay";
 	label = "ethernet1";
-
-	nvmem-cell-names = "mac-address";
-	nvmem-cells = <&macaddr_gmac0>;
 };
 
 &swport5 {
@@ -253,7 +243,7 @@
 
 &wifi0 {
 	status = "okay";
-	qcom,ath10k-calibration-variant = "OM-A62";
+	qcom,calibration-variant = "OM-A62";
 
 	nvmem-cell-names = "pre-calibration";
 	nvmem-cells = <&precal_art_1000>;
@@ -261,7 +251,7 @@
 
 &wifi1 {
 	status = "okay";
-	qcom,ath10k-calibration-variant = "OM-A62";
+	qcom,calibration-variant = "OM-A62";
 	ieee80211-freq-limit = <5470000 5875000>;
 
 	nvmem-cell-names = "pre-calibration";

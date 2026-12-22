@@ -1,6 +1,6 @@
 --- a/Source/CMakeLists.txt
 +++ b/Source/CMakeLists.txt
-@@ -903,7 +903,7 @@ if(CMake_USE_XCOFF_PARSER)
+@@ -984,7 +984,7 @@ if(CMake_USE_XCOFF_PARSER)
  endif()
  
  # Xcode only works on Apple

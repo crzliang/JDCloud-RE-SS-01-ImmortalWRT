@@ -1,9 +1,9 @@
 'use strict';
 
 import {
-	append, append_raw, append_vars, dump_config, flush_config, set_default,
-	wiphy_info, wiphy_band
+	append, append_raw, append_vars, dump_config, flush_config, set_default
 } from 'wifi.common';
+import { wiphy_info, wiphy_band } from 'wifi.utils';
 import { validate } from 'wifi.validate';
 import * as netifd from 'wifi.netifd';
 import * as iface from 'wifi.iface';
@@ -11,8 +11,8 @@ import * as nl80211 from 'nl80211';
 import * as ap from 'wifi.ap';
 import * as fs from 'fs';
 
-const NL80211_EXT_FEATURE_ENABLE_FTM_RESPONDER = 33;
-const NL80211_EXT_FEATURE_RADAR_BACKGROUND = 61;
+const NL80211_EXT_FEATURE_ENABLE_FTM_RESPONDER = 32;
+const NL80211_EXT_FEATURE_RADAR_BACKGROUND = 60;
 
 let phy_features = {};
 let phy_capabilities = {};
@@ -30,8 +30,10 @@ function set_device_defaults(config) {
 	/* validate band */
 	if (config.band == '2g')
 		config.hw_mode = 'g';
-	else if (config.band in [ '5g', '6g', '60g' ])
+	else if (config.band in [ '5g', '6g' ])
 		config.hw_mode = 'a';
+	else if (config.band == '60g')
+		config.hw_mode = 'ad';
 	else
 		switch (config.hw_mode) {
 		case 'a':
@@ -65,14 +67,10 @@ function device_log_append(config) {
 
 /* setup country code */
 function device_country_code(config) {
-	let status = global.ubus.call('network.wireless', 'status');
-	for (let name, radio in status) {
-		if (!radio.config.country)
-			continue;
-		config.country_code = radio.config.country;
-	}
+	if (config.country)
+		config.country_code = config.country;
 
-	if (!exists(config, 'country_code'))
+	if (!config.country_code || config.country_code == '00')
 		return;
 
 	if (config.hw_mode != 'a')
@@ -104,7 +102,7 @@ function device_cell_density_append(config) {
 				config.supported_rates ??= [ 5500, 6000, 9000, 11000, 12000, 18000, 24000, 36000, 48000, 54000 ];
 				config.basic_rates ??= [ 5500, 11000 ];
 			}
-		} else if (config.cell_density == 2 || (config.cell_density > 3 && config.legacy_rates)) {
+		} else if (config.cell_density == 2 || (config.cell_density > 2 && config.legacy_rates)) {
 			if (!config.legacy_rates) {
 				config.supported_rates ??= [ 12000, 18000, 24000, 36000, 48000, 54000 ];
 				config.basic_rates ??= [ 12000, 24000 ];
@@ -135,13 +133,6 @@ function device_cell_density_append(config) {
 			break;
 		}
 	}
-}
-
-function device_rates(config) {
-	for (let key in [ 'supported_rates', 'basic_rates' ])
-		config[key] = map(config[key], x => x / 100);
-
-	append_vars(config, [ 'beacon_rate', 'supported_rates', 'basic_rates' ]);
 }
 
 function device_htmode_append(config) {
@@ -281,15 +272,17 @@ function device_htmode_append(config) {
 					config.eht_oper_centr_freq_seg0_idx = v[1];
 					break;
 				}
+			config.eht_oper_centr_freq_seg0_idx = config.channel_plan?.center_channel ??
+				config.eht_oper_centr_freq_seg0_idx;
 			config.op_class = 137;
-			config.eht_oper_chwidth = 7;
+			config.eht_oper_chwidth = 9;
 
 			/*
 			 * Set HE operation values for 160MHz backward compatibility
 			 * with WiFi 6E clients. Pick the 160MHz half that contains
 			 * the primary channel.
 			 */
-			config.he_oper_chwidth = 3;
+			config.he_oper_chwidth = 2;
 			if (config.channel < config.eht_oper_centr_freq_seg0_idx)
 				config.he_oper_centr_freq_seg0_idx = config.eht_oper_centr_freq_seg0_idx - 16;
 			else
@@ -319,7 +312,7 @@ function device_htmode_append(config) {
 		set_default(config, 'tx_queue_data2_burst', '2.0');
 
 		let vht_capab = phy_capabilities.vht_capa;
-		
+
 		config.vht_capab = '';
 		if (vht_capab & 0x10 && config.rxldpc)
 			config.vht_capab += '[RXLDPC]';
@@ -351,12 +344,12 @@ function device_htmode_append(config) {
 		if (vht_capab & 0x800 && config.su_beamformer)
 			config.vht_capab += '[SOUNDING-DIMENSION-' + min(((vht_capab >> 16) & 3) + 1, config.beamformer_antennas) + ']';
 		if (vht_capab & 0x1000 && config.su_beamformee)
-			config.vht_capab += '[BF-ANTENNA-' + min(((vht_capab >> 13) & 3) + 1, config.beamformer_antennas) + ']';
+			config.vht_capab += '[BF-ANTENNA-' + min(((vht_capab >> 13) & 3) + 1, config.beamformee_antennas) + ']';
 
 		/* supported Channel widths */
-		if ((vht_capab & 0xc) == 8 && config.vht160 <= 2)
+		if ((vht_capab & 0xc) == 8 && config.vht160 >= 2)
 			config.vht_capab += '[VHT160-80PLUS80]';
-		else if ((vht_capab & 0xc) == 4 && config.vht160 <= 2)
+		else if (((vht_capab & 0xc) == 4 || (vht_capab & 0xc) == 8) && config.vht160 >= 1)
 			config.vht_capab += '[VHT160]';
 
 		/* maximum MPDU length */
@@ -410,12 +403,25 @@ function device_htmode_append(config) {
 			append_vars(config, [ 'he_6ghz_reg_pwr_type', ]);
 		}
 
+		/* Before the SR Control bits, which take PSR Disallowed from it. */
+		if (!(he_phy_cap[7] & 0x1))
+			config.he_spr_psr_enabled = false;
+
 		if (config.he_bss_color_enabled) {
-			if (config.he_spr_non_srg_obss_pd_max_offset)
+			/* An offset of 0 is a valid offset, so the presence of the
+			 * option sets the Present bit, and not its value. */
+			if (config.he_spr_non_srg_obss_pd_max_offset != null)
 				config.he_spr_sr_control |= 1 << 2;
+			if (config.he_spr_srg_obss_pd_min_offset != null ||
+			    config.he_spr_srg_obss_pd_max_offset != null)
+				config.he_spr_sr_control |= 1 << 3;
 			if (!config.he_spr_psr_enabled)
 				config.he_spr_sr_control |= 1;
-			append_vars(config, [ 'he_bss_color', 'he_spr_non_srg_obss_pd_max_offset', 'he_spr_sr_control' ]);
+			append_vars(config, [
+				'he_bss_color', 'he_spr_non_srg_obss_pd_max_offset', 'he_spr_sr_control',
+				'he_spr_srg_obss_pd_min_offset', 'he_spr_srg_obss_pd_max_offset',
+				'he_spr_srg_bss_colors', 'he_spr_srg_partial_bssid'
+			]);
 		}
 
 		if (!(he_phy_cap[3] & 0x80))
@@ -424,14 +430,15 @@ function device_htmode_append(config) {
 			config.he_su_beamformee = false;
 		if (!(he_phy_cap[4] & 0x2))
 			config.he_mu_beamformer = false;
-		if (!(he_phy_cap[7] & 0x1))
-			config.he_spr_psr_enabled = false;
-		if (!(he_mac_cap[0] & 0x1))
+		if (!(he_mac_cap[0] & 0x4))
+			config.he_twt_responder = false;
+		if (!config.he_twt_responder)
 			config.he_twt_required= false;
 
 		append_vars(config, [
 			'ieee80211ax', 'he_oper_chwidth', 'he_oper_centr_freq_seg0_idx',
-			'he_su_beamformer', 'he_su_beamformee', 'he_mu_beamformer', 'he_twt_required',
+			'he_su_beamformer', 'he_su_beamformee', 'he_mu_beamformer',
+			'he_twt_required', 'he_twt_responder',
 			'he_default_pe_duration', 'he_rts_threshold', 'he_mu_edca_qos_info_param_count',
 			'he_mu_edca_qos_info_q_ack', 'he_mu_edca_qos_info_queue_request', 'he_mu_edca_qos_info_txop_request',
 			'he_mu_edca_ac_be_aifsn', 'he_mu_edca_ac_be_aci', 'he_mu_edca_ac_be_ecwmin',
@@ -445,8 +452,21 @@ function device_htmode_append(config) {
 	}
 
 	if (wildcard(config.htmode, 'EHT*')) {
+		let eht_phy_cap = phy_capabilities.eht_phy_cap;
+
 		config.ieee80211be = true;
-		append_vars(config, [ 'ieee80211be' ]);
+
+		if (!(eht_phy_cap[0] & 0x20))
+			config.eht_su_beamformer = false;
+		if (!(eht_phy_cap[0] & 0x40))
+			config.eht_su_beamformee = false;
+		if (!(eht_phy_cap[7] & 0x70))
+			config.eht_mu_beamformer = false;
+
+		append_vars(config, [
+			'ieee80211be', 'eht_su_beamformer', 'eht_su_beamformee',
+			'eht_mu_beamformer', 'punct_bitmap',
+		]);
 
 		if (config.hw_mode == 'a')
 			append_vars(config, [ 'eht_oper_chwidth', 'eht_oper_centr_freq_seg0_idx' ]);
@@ -456,33 +476,36 @@ function device_htmode_append(config) {
 }
 
 function device_extended_features(data, flag) {
-	return !!(data[flag / 8] | (1 << (flag % 8)));
+	return !!(data[flag / 8] & (1 << (flag % 8)));
 }
 
-function device_capabilities(config) {
-	let phy = config.phy;
-
-	phy = wiphy_info(phy);
+function device_capabilities(config, phy) {
+	phy ??= wiphy_info(config.phy);
 	let band = wiphy_band(phy, config.band);
 
 	phy_capabilities.ht_capa = band.ht_capa ?? 0;
 	phy_capabilities.vht_capa = band.vht_capa ?? 0;
+	phy_capabilities.he_mac_cap = [];
+	phy_capabilities.he_phy_cap = [];
+	phy_capabilities.eht_phy_cap = [];
 	for (let iftype in band.iftype_data) {
 		if (!iftype.iftypes.ap)
 			continue;
 		phy_capabilities.he_mac_cap = iftype.he_cap_mac;
 		phy_capabilities.he_phy_cap = iftype.he_cap_phy;
+		phy_capabilities.eht_phy_cap = iftype.eht_cap_phy;
 	}
 
 	phy_features.ftm_responder = device_extended_features(phy.extended_features, NL80211_EXT_FEATURE_ENABLE_FTM_RESPONDER);
 	phy_features.radar_background = device_extended_features(phy.extended_features, NL80211_EXT_FEATURE_RADAR_BACKGROUND);
+	phy_features.cipher_gcmp256 = iface.phy_cipher_gcmp256(phy);
 }
 
-function generate(config) {
+function generate(config, phy) {
 	if (!config)
 		die(`${config.path} is an unknown phy`);
 
-	device_capabilities(config);
+	device_capabilities(config, phy);
 
 	append('driver', 'nl80211');
 
@@ -491,10 +514,6 @@ function generate(config) {
 	device_log_append(config);
 
 	device_country_code(config);
-
-	device_cell_density_append(config);
-
-	device_rates(config);
 
 	/* beacon */
 	append_vars(config, [ 'beacon_int', 'beacon_rate', 'rnr_beacon' ]);
@@ -528,6 +547,7 @@ function generate(config) {
 		config.legacy_rates = false;
 		append(require_mode[config.require_mode], 1);
 	}
+	device_cell_density_append(config);
 	device_htmode_append(config);
 
 	if (config.ieee80211ax || config.ieee80211be)
@@ -546,28 +566,53 @@ let iface_idx = 0;
 function setup_interface(interface, data, config, vlans, stas, phy_features, fixup) {
 	config = { ...config, fixup };
 
-	config.idx = iface_idx++;
-	ap.generate(interface, data, config, vlans, stas, phy_features);
+	/* idx 0 writes the `interface=` line, so a BSS left out keeps its idx */
+	config.idx = iface_idx;
+	if (!ap.bss_add(interface, data, config, vlans, stas, phy_features))
+		return false;
+
+	iface_idx++;
+	return true;
 }
 
-export function setup(data) {
-	let file_name = `/var/run/hostapd-${data.phy}${data.vif_phy_suffix}.conf`;
+function stage_config(path, config) {
+	let file = fs.open(path, 'w', 0600);
+	if (!file)
+		return false;
+	let written = file.write(config);
+	let closed = file.close();
+	// wpad drops privileges to network under ujail.
+	if (written == length(config) && closed && fs.chown(path, null, 'network') && fs.chmod(path, 0640))
+		return true;
+	fs.unlink(path);
+	return false;
+}
+
+export function prepare(data, phy) {
+	let file = `/var/run/hostapd-${data.phy}${data.vif_phy_suffix}.conf`;
+	if (!length(filter(values(data.interfaces), interface => interface.config.mode == 'ap')))
+		return { file, has_ap: false };
 
 	flush_config();
+	iface_idx = 0;
 
-	if (fs.stat(file_name))
-		fs.rename(file_name, file_name + '.prev');
-
-	data.config.phy = data.phy;
-
-	generate(data.config);
+	data = { ...data, config: { ...data.config, phy: data.phy } };
+	generate(data.config, phy);
 
 	if (data.config.num_global_macaddr)
 		append('\n#num_global_macaddr', data.config.num_global_macaddr);
 	if (data.config.macaddr_base)
 		append('\n#macaddr_base', data.config.macaddr_base);
+	if (data.config.frequency)
+		append('\n#frequency', data.config.frequency);
+	if (data.channel_follow)
+		append('\n#channel_follow', 1);
+	if (data.config.dfs_upgrade) {
+		append('\n#dfs_upgrade', sprintf('%J', data.config.dfs_upgrade));
+		if (data.config.channel_plan?.reason == 'dfs_nop')
+			append('#dfs_nop_fallback', 1);
+	}
 
-	let has_ap;
 	for (let k, interface in data.interfaces) {
 		if (interface.config.mode != 'ap')
 			continue;
@@ -575,28 +620,61 @@ export function setup(data) {
 		interface.config.network_bridge = interface.bridge;
 		interface.config.network_ifname = interface['bridge-ifname'];
 
-		let owe = interface.config.encryption == 'owe' && interface.config.owe_transition;
+		let owe = ap.owe_transition(interface.config, data.config.band);
 
-		setup_interface(k, data, interface.config, interface.vlans, interface.stas, phy_features, owe ? 'owe' : null );
+		if (!setup_interface(k, data, interface.config, interface.vlans, interface.stas, phy_features, owe ? 'owe' : null))
+			continue;
 		if (owe)
 			setup_interface(k, data, interface.config, interface.vlans, interface.stas, phy_features, 'owe-transition');
-		has_ap = true;
 	}
 
-	let config = dump_config(file_name);
+	if (!iface_idx)
+		return { error: 'AP_NO_VALID_BSS' };
+	if (!stage_config(file + '.new', dump_config()))
+		return { error: 'AP_CONFIG_WRITE_FAILED' };
+	return { file, has_ap: true };
+}
+
+export function setup(data, candidate) {
+	let { file, has_ap } = candidate;
+	let previous = file + '.prev';
+	let replaced = has_ap && fs.stat(file);
+	if (has_ap) {
+		if (replaced && !fs.rename(file, previous)) {
+			fs.unlink(file + '.new');
+			return 'AP_CONFIG_WRITE_FAILED';
+		}
+		if (!fs.rename(file + '.new', file)) {
+			if (replaced)
+				fs.rename(previous, file);
+			fs.unlink(file + '.new');
+			return 'AP_CONFIG_WRITE_FAILED';
+		}
+	}
 
 	let msg = {
 		phy: data.phy,
 		radio: data.config.radio,
-		config: has_ap ? file_name : "",
-		prev_config: file_name + '.prev'
+		config: has_ap ? file : "",
+		prev_config: has_ap ? previous : file
 	};
 	if (!global.ubus.list('hostapd'))
 		system('ubus wait_for hostapd');
 	let ret = global.ubus.call('hostapd', 'config_set', msg);
 
-	if (ret)
+	if (ret?.pid && ret.accepted != false) {
 		netifd.add_process('/usr/sbin/hostapd', ret.pid, true, true);
-	else
-		netifd.setup_failed('HOSTAPD_START_FAILED');
+		if (!has_ap) {
+			fs.unlink(file);
+			fs.unlink(previous);
+		}
+		return null;
+	}
+	if (has_ap) {
+		if (replaced)
+			fs.rename(previous, file);
+		else
+			fs.unlink(file);
+	}
+	return ret?.error ?? 'HOSTAPD_START_FAILED';
 };

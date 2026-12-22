@@ -42,8 +42,13 @@ export function set_vlan(interface, ifname, vlan) {
 	notify(CMD_SET_DATA, { interface, vlan }, { ifname });
 };
 
-export function setup_failed(reason) {
+export function setup_failed(reason, retain) {
 	log(`Device setup failed: ${reason}`);
 	printf('%s\n', reason);
-	set_retry(false);
+	notify(CMD_SET_RETRY, null, { retry: false, error: reason, retain: !!retain });
+};
+
+export function bss_failed(interface, ifname, reason) {
+	log(`Interface ${interface} (${ifname}) left out: ${reason}`);
+	notify(CMD_SET_DATA, { interface }, { error: reason });
 };

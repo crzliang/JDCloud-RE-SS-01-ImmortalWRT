@@ -44,13 +44,11 @@
 	};
 
 	aliases {
-		// TODO: Verify if the ethernet0 alias is needed
-		ethernet0 = &gmac;
 		led-boot = &led_power_orange;
 		led-failsafe = &led_status_blue;
 		led-running = &led_power_orange;
 		led-upgrade = &led_status_blue;
-		label-mac-device = &swport4;
+		label-mac-device = &gmac;
 	};
 
 	leds {
@@ -93,10 +91,6 @@
 };
 
 &prng {
-	status = "okay";
-};
-
-&crypto {
 	status = "okay";
 };
 
@@ -182,10 +176,6 @@
 	status = "okay";
 };
 
-&cryptobam {
-	status = "okay";
-};
-
 &pcie0 {
 	status = "okay";
 	perst-gpios = <&tlmm 38 GPIO_ACTIVE_LOW>;
@@ -199,7 +189,7 @@
 		ieee80211-freq-limit = <5170000 5350000>;
 		nvmem-cell-names = "pre-calibration";
 		nvmem-cells = <&precal_art_9000>;
-		qcom,ath10k-calibration-variant = "PlasmaCloud-PA2200";
+		qcom,calibration-variant = "PlasmaCloud-PA2200";
 	};
 };
 
@@ -209,6 +199,9 @@
 
 &gmac {
 	status = "okay";
+
+	nvmem-cell-names = "mac-address";
+	nvmem-cells = <&macaddr_gmac0>;
 };
 
 &switch {
@@ -218,9 +211,6 @@
 &swport4 {
 	status = "okay";
 	label = "ethernet1";
-
-	nvmem-cell-names = "mac-address";
-	nvmem-cells = <&macaddr_gmac0>;
 };
 
 &swport5 {
@@ -233,7 +223,7 @@
 
 &wifi0 {
 	status = "okay";
-	qcom,ath10k-calibration-variant = "PlasmaCloud-PA2200";
+	qcom,calibration-variant = "PlasmaCloud-PA2200";
 
 	nvmem-cell-names = "pre-calibration";
 	nvmem-cells = <&precal_art_1000>;
@@ -241,7 +231,7 @@
 
 &wifi1 {
 	status = "okay";
-	qcom,ath10k-calibration-variant = "PlasmaCloud-PA2200";
+	qcom,calibration-variant = "PlasmaCloud-PA2200";
 	ieee80211-freq-limit = <5470000 5875000>;
 
 	nvmem-cell-names = "pre-calibration";

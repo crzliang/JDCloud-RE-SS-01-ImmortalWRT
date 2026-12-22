@@ -52,7 +52,6 @@
 #include <linux/spinlock.h>
 #include <linux/rtc.h>
 #include <linux/delay.h>
-#include <linux/version.h>
 #include <linux/gpio.h>
 #include <linux/uaccess.h>
 
@@ -501,7 +500,6 @@ static long rtc_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 
 static const struct file_operations rtc_fops = {
 	.owner		= THIS_MODULE,
-	.llseek		= no_llseek,
 	.read		= rtc_read,
 	.write		= rtc_write,
 	.unlocked_ioctl	= rtc_ioctl,

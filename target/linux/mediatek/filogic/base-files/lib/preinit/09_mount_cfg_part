@@ -13,6 +13,9 @@ mount_ubi_part() {
 
 preinit_mount_cfg_part() {
 	case $(board_name) in
+	mercusys,h90x-v1)
+		mount_ubi_part "factory_data" "ubi_factory_data"
+		;;
 	mercusys,mr80x-v3|\
 	mercusys,mr85x|\
 	mercusys,mr90x-v1|\
@@ -22,7 +25,8 @@ preinit_mount_cfg_part() {
 	tplink,re6000xd)
 		mount_ubi_part "tp_data" "tp_data"
 		;;
-	tplink,eap683-lr)
+	tplink,eap683-lr|\
+	tplink,f65-v1)
 		mount_ubi_part "factory" "ubi_factory_data"
 		;;
 	tplink,fr365-v1)

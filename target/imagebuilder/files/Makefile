@@ -32,13 +32,14 @@ export SOURCE_DATE_EPOCH
 
 define Helptext
 Available Commands:
-	help:	This help text
-	info:	Show a list of available target profiles
-	clean:	Remove images and temporary build files
-	image:	Build an image (see below for more information).
-	manifest: Show all package that will be installed into the image
+	help:                This help text
+	info:                Show a list of available target profiles
+	clean:               Remove images and temporary build files
+	image:               Build an image (see below for more information).
+	manifest:            Show all packages that will be installed into the image
+	filesystems:         Show all filesystems this image builder was built with
 	package_whatdepends: Show which packages have a dependency on this
-	package_depends: Show installation dependency of the package
+	package_depends:     Show installation dependency of the package
 
 image:
 	By default 'make image' will create an image with the default
@@ -53,6 +54,7 @@ image:
 	make image DISABLED_SERVICES="<svc1> [<svc2> [<svc3> ..]]" # Which services in /etc/init.d/ should be disabled
 	make image ADD_LOCAL_KEY=1 # store locally generated signing key in built images
 	make image ROOTFS_PARTSIZE="<size>" # override the default rootfs partition size in MegaBytes
+	make image ROOTFS_FILESYSTEM="<fs>" # restrict images to one filesystem (e.g. squashfs, ext4, jffs2)
 
 manifest:
 	List "all" packages which get installed into the image.
@@ -107,6 +109,17 @@ APK:=$(call apk,$(TARGET_DIR)) \
 include $(INCLUDE_DIR)/target.mk
 include $(INCLUDE_DIR)/default-packages.mk
 -include .profiles.mk
+
+# Filesystems this ImageBuilder was built with (used to validate ROOTFS_FILESYSTEM)
+IB_FILESYSTEMS := \
+	$(if $(CONFIG_TARGET_ROOTFS_SQUASHFS),squashfs) \
+	$(if $(CONFIG_TARGET_ROOTFS_EXT4FS),ext4) \
+	$(if $(CONFIG_TARGET_ROOTFS_UBIFS),ubifs) \
+	$(if $(CONFIG_TARGET_ROOTFS_EROFS),erofs) \
+	$(if $(CONFIG_TARGET_ROOTFS_JFFS2),jffs2) \
+	$(if $(CONFIG_TARGET_ROOTFS_JFFS2_NAND),jffs2-nand) \
+	$(if $(CONFIG_TARGET_ROOTFS_TARGZ),targz) \
+	$(if $(CONFIG_TARGET_ROOTFS_CPIOGZ),cpiogz)
 
 USER_PROFILE ?= $(firstword $(PROFILE_NAMES))
 PROFILE_LIST = $(foreach p,$(PROFILE_NAMES), \
@@ -166,10 +179,12 @@ endef
 define FormatPackages
 $(strip $(foreach pkg,$(strip $(subst ",,$(1))),
   $(eval pkg_name:=$(firstword $(subst =, ,$(pkg))))
-  $(if $(findstring =,$(pkg)),$(eval pkg_ver:==$(lastword $(subst =, ,$(pkg)))))
+  $(eval pkg_ver:=$(if $(findstring =,$(pkg)),=$(lastword $(subst =, ,$(pkg)))))
   $(pkg_name)$(call GetABISuffix,$(pkg_name))$(pkg_ver)
 ))
 endef
+
+IMAGE_MANIFEST:=$(TMP_DIR)/image_manifest
 
 PACKAGES:=
 
@@ -181,6 +196,7 @@ _call_image: staging_dir/host/.prereq-build
 	mkdir -p $(TARGET_DIR) $(BIN_DIR) $(TMP_DIR) $(DL_DIR)
 	$(MAKE) package_reload
 	$(MAKE) package_install
+	$(call package_manifest,$(TARGET_DIR),1) > $(IMAGE_MANIFEST)
 	$(MAKE) -s prepare_rootfs
 	$(MAKE) -s build_image
 	$(MAKE) -s json_overview_image_info
@@ -191,12 +207,7 @@ _call_manifest: FORCE
 	mkdir -p $(TARGET_DIR) $(BIN_DIR) $(TMP_DIR) $(DL_DIR)
 	$(MAKE) package_reload >/dev/null
 	$(MAKE) package_install >/dev/null
-ifeq ($(CONFIG_USE_APK),)
-	$(OPKG) list-installed $(if $(STRIP_ABI),--strip-abi)
-else
-	$(APK) query --format json --fields name,version,$(if $(STRIP_ABI),tags) --installed '*' | \
-		$(SCRIPT_DIR)/make-index-json.py -a $(ARCH_PACKAGES) -f apk --manifest -
-endif
+	$(call package_manifest,$(TARGET_DIR),$(STRIP_ABI))
 
 package_index: FORCE
 	@echo >&2
@@ -204,7 +215,7 @@ package_index: FORCE
 	@mkdir -p $(TMP_DIR) $(TARGET_DIR)/tmp
 ifeq ($(CONFIG_USE_APK),)
 	(cd $(PACKAGE_DIR); $(SCRIPT_DIR)/ipkg-make-index.sh . > Packages && \
-		gzip -9nc Packages > Packages.gz; \
+		$(STAGING_DIR_HOST)/bin/libdeflate-gzip -12 -n -c Packages > Packages.gz; \
 		$(if $(CONFIG_SIGNATURE_CHECK), \
 			$(STAGING_DIR_HOST)/bin/usign -S -m Packages -s $(BUILD_KEY)) \
 	) >/dev/null 2>/dev/null
@@ -287,10 +298,10 @@ build_image: FORCE
 	rm -rf $(BUILD_DIR)/json_info_files/
 	if [ -d "target/linux/feeds/$(BOARD)" ]; then \
 		$(NO_TRACE_MAKE) -C target/linux/feeds/$(BOARD)/image install TARGET_BUILD=1 IB=1 EXTRA_IMAGE_NAME="$(EXTRA_IMAGE_NAME)" \
-			$(if $(USER_PROFILE),PROFILE="$(USER_PROFILE)"); \
+			$(if $(USER_PROFILE),PROFILE="$(USER_PROFILE)") IB_PACKAGES="$$(cut -d' ' -f1 $(IMAGE_MANIFEST) | tr '\n' ' ')"; \
 	else \
 		$(NO_TRACE_MAKE) -C target/linux/$(BOARD)/image install TARGET_BUILD=1 IB=1 EXTRA_IMAGE_NAME="$(EXTRA_IMAGE_NAME)" \
-			$(if $(USER_PROFILE),PROFILE="$(USER_PROFILE)"); \
+			$(if $(USER_PROFILE),PROFILE="$(USER_PROFILE)") IB_PACKAGES="$$(cut -d' ' -f1 $(IMAGE_MANIFEST) | tr '\n' ' ')"; \
 	fi
 
 $(BIN_DIR)/profiles.json: FORCE
@@ -324,6 +335,19 @@ ifneq ($(PROFILE),)
   endif
 endif
 
+_check_rootfs_filesystem: FORCE
+ifneq ($(ROOTFS_FILESYSTEM),)
+  ifneq ($(words $(ROOTFS_FILESYSTEM)),1)
+	@echo 'ROOTFS_FILESYSTEM must be a single value, got "$(ROOTFS_FILESYSTEM)"'
+	@exit 1
+  endif
+  ifeq ($(filter $(ROOTFS_FILESYSTEM),$(IB_FILESYSTEMS)),)
+	@echo 'Filesystem "$(ROOTFS_FILESYSTEM)" is not available!'
+	@echo 'Available filesystems: $(strip $(IB_FILESYSTEMS))'
+	@exit 1
+  endif
+endif
+
 _check_keys: FORCE
 ifneq ($(CONFIG_SIGNATURE_CHECK),)
 ifeq ($(CONFIG_USE_APK),)
@@ -353,6 +377,7 @@ endif
 
 image:
 	$(MAKE) -s _check_profile
+	$(MAKE) -s _check_rootfs_filesystem
 	$(MAKE) -s _check_keys
 	(unset PROFILE FILES PACKAGES MAKEFLAGS; \
 	$(MAKE) -s _call_image \
@@ -361,7 +386,8 @@ image:
 		$(if $(PACKAGES),USER_PACKAGES="$(PACKAGES)") \
 		$(if $(BIN_DIR),BIN_DIR="$(BIN_DIR)") \
 		$(if $(DISABLED_SERVICES),DISABLED_SERVICES="$(DISABLED_SERVICES)") \
-		$(if $(ROOTFS_PARTSIZE),CONFIG_TARGET_ROOTFS_PARTSIZE="$(ROOTFS_PARTSIZE)"))
+		$(if $(ROOTFS_PARTSIZE),CONFIG_TARGET_ROOTFS_PARTSIZE="$(ROOTFS_PARTSIZE)") \
+		$(if $(ROOTFS_FILESYSTEM),ROOTFS_FILESYSTEM="$(ROOTFS_FILESYSTEM)"))
 
 manifest: FORCE
 	$(MAKE) -s _check_profile
@@ -370,6 +396,9 @@ manifest: FORCE
 	$(MAKE) -s _call_manifest \
 		$(if $(PROFILE),USER_PROFILE="$(PROFILE_FILTER)") \
 		$(if $(PACKAGES),USER_PACKAGES="$(PACKAGES)"))
+
+filesystems:
+	@echo '$(strip $(IB_FILESYSTEMS))'
 
 package_whatdepends: FORCE
 ifeq ($(PACKAGE),)
@@ -395,4 +424,4 @@ else
 	@$(APK) info --depends $(PACKAGE)
 endif
 
-.SILENT: help info image manifest package_whatdepends package_depends
+.SILENT: help info image manifest filesystems package_whatdepends package_depends

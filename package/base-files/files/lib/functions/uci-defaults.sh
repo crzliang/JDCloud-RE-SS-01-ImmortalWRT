@@ -26,7 +26,8 @@ json_select_object() {
 }
 
 ucidef_set_interface() {
-	local network=$1; shift
+	local network=$1 role device names ports
+	shift
 
 	[ -z "$network" ] && return
 
@@ -48,15 +49,33 @@ ucidef_set_interface() {
 		}
 	done
 
+	json_get_var role role
 	if ! json_is_a protocol string; then
-		case "$network" in
+		case "${role:-$network}" in
 			lan) json_add_string protocol static ;;
 			wan) json_add_string protocol dhcp ;;
 			*) json_add_string protocol none ;;
 		esac
 	fi
 
+	json_get_var device device
 	json_select ..
+	# Keep a port inventory for rpcd and LuCI. Its interfaces list
+	# distinguishes independent uplinks from a ports-only WAN bridge.
+	if [ "$role" = wan ] && [ "$network" != wan ] && [ -n "$device" ]; then
+		json_select_object wan
+		json_get_values names interfaces
+		json_get_values ports ports
+		if ! list_contains names "$network" && ! list_contains ports "$device"; then
+			json_select_array interfaces
+			json_add_string "" "$network"
+			json_close_array
+			json_select_array ports
+			json_add_string "" "$device"
+			json_close_array
+		fi
+		json_select ..
+	fi
 	json_select ..
 }
 
@@ -83,15 +102,35 @@ ucidef_set_interface_lan() {
 }
 
 ucidef_set_interface_wan() {
-	ucidef_set_interface "wan" device "$1" protocol "${2:-dhcp}"
+	local name="${3:-wan}"
+	if [ "$name" = wan ]; then
+		ucidef_set_interface wan device "$1" protocol "${2:-dhcp}"
+	else
+		case "$name" in lan|*[!a-zA-Z0-9_]*) return 1;; esac
+		case "$1" in ''|*' '*) return 1;; esac
+		ucidef_set_interface "$name" role wan device "$1" protocol "${2:-dhcp}" metric "$4"
+	fi
 }
 
+# Separate arguments request independent WANs. One quoted list is a bridge.
 ucidef_set_interfaces_lan_wan() {
-	local lan_if="$1"
-	local wan_if="$2"
+	local index=0 port seen
+	ucidef_set_interface_lan "$1"
+	if [ "$#" -le 2 ]; then
+		ucidef_set_interface_wan "$2"
+		return
+	fi
 
-	ucidef_set_interface_lan "$lan_if"
-	ucidef_set_interface_wan "$wan_if"
+	shift
+	for port in "$@"; do
+		case "$port" in ''|*' '*) return 1;; esac
+		list_contains seen "$port" && return 1
+		seen="$seen $port"
+	done
+	for port in "$@"; do
+		ucidef_set_interface_wan "$port" dhcp "wan$index" "$(((index + 1) * 10))" || return 1
+		index=$((index + 1))
+	done
 }
 
 ucidef_set_bridge_device() {
@@ -416,6 +455,17 @@ ucidef_set_led_ataport() {
 	_ucidef_set_led_trigger "$1" "$2" "$3" ata"$4"
 }
 
+ucidef_set_led_brightness() {
+	_ucidef_set_led_common "$1" "$2" "$3"
+
+	json_add_string type brightness
+	json_add_string default "$4"
+	[ -n "$5" ] && json_add_string brightness "$5"
+	json_select ..
+
+	json_select ..
+}
+
 _ucidef_set_led_common() {
 	local cfg="led_$1"
 	local name="$2"
@@ -426,6 +476,23 @@ _ucidef_set_led_common() {
 	json_select_object "$1"
 	json_add_string name "$name"
 	json_add_string sysfs "$sysfs"
+}
+
+ucidef_set_led_colors() {
+	local cfg="$1"
+
+	shift
+
+	json_select_object led
+	json_select_object "$cfg"
+
+	while [ "$#" -gt 1 ]; do
+		json_add_string "color_$1" "$2"
+		shift 2
+	done
+
+	json_select ..
+	json_select ..
 }
 
 ucidef_set_led_default() {
@@ -757,14 +824,34 @@ ucidef_set_poe() {
 }
 
 ucidef_add_wlan() {
-	local path="$1"; shift
-
 	ucidef_wlan_idx=${ucidef_wlan_idx:-0}
 
 	json_select_object wlan
 	json_select_object "wl$ucidef_wlan_idx"
-	json_add_string path "$path"
+
+	# Leading arguments without '=' are device paths; remaining
+	# name=value arguments are passed through as fields. Multiple
+	# paths are stored as an array so a phy that enumerates on any
+	# one of them maps to this entry (non-deterministic PCI order).
+	local npaths=0 arg
+	for arg in "$@"; do
+		[ "${arg#*=}" != "$arg" ] && break
+		npaths=$((npaths + 1))
+	done
+
+	if [ "$npaths" -gt 1 ]; then
+		json_select_array path
+		while [ "$npaths" -gt 0 ]; do
+			json_add_string "" "$1"; shift
+			npaths=$((npaths - 1))
+		done
+		json_select ..
+	elif [ "$npaths" -gt 0 ]; then
+		json_add_string path "$1"; shift
+	fi
+
 	json_add_fields "$@"
+	[ "${ucidef_wlan_path_only:-0}" = 1 ] && json_add_int path_only 1
 	json_select ..
 	json_select ..
 

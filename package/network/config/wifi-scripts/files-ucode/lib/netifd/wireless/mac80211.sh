@@ -8,7 +8,8 @@ import * as supplicant from 'wifi.supplicant';
 import * as hostapd from 'wifi.hostapd';
 import * as netifd from 'wifi.netifd';
 import * as iface from 'wifi.iface';
-import { find_phy } from 'wifi.utils';
+import { resolve_radio, wiphy_info, wiphy_band, wiphy_country } from 'wifi.utils';
+import { ap_channel_plan, dfs_idle_upgrade_allowed } from 'wifi.channels';
 import * as nl80211 from 'nl80211';
 import * as fs from 'fs';
 
@@ -65,16 +66,6 @@ function get_channel_frequency(band, channel) {
 }
 
 function setup_phy(phy, config, data) {
-	if (config.channel == "auto")
-		config.channel = 0;
-	config.channel = +config.channel;
-	config.frequency = get_channel_frequency(config.band, config.channel);
-
-	if (config.country) {
-		log(`Setting country code to ${config.country}`);
-		system(`iw reg set ${config.country}`);
-	}
-
 	set_default(config, 'rxantenna', 0xffffffff);
 	set_default(config, 'txantenna', 0xffffffff);
 
@@ -83,25 +74,31 @@ function setup_phy(phy, config, data) {
 	if (config.rxantenna == 'all')
 		config.rxantenna = 0xffffffff;
 
-	if (config.txantenna != data?.txantenna || config.rxantenna != data?.rxantenna)
+	let antenna_changed = (config.txantenna != data?.txantenna || config.rxantenna != data?.rxantenna);
+
+	if (antenna_changed)
 		reset_config(phy, config.radio);
 
 	netifd.set_data({
 		phy,
 		radio: config.radio,
+		channel_plan: config.channel_plan,
 		txantenna: config.txantenna,
 		rxantenna: config.rxantenna
 	});
 
-	if (config.txpower)
+	if (config.txpower != null)
 		config.txpower = 'fixed ' + config.txpower + '00';
 	else
 		config.txpower = 'auto';
 
-	log(`Configuring '${phy}' txantenna: ${config.txantenna}, rxantenna: ${config.rxantenna} distance: ${config.distance}`);
-	system(`iw phy ${phy} set antenna ${config.txantenna} ${config.rxantenna}`);
-	system(`iw phy ${phy} set distance ${config.distance}`);
-	system(`iw phy ${phy} set txpower ${config.txpower}`);
+	log(`Configuring '${phy}' distance: ${config.distance}`);
+	if (antenna_changed) {
+		log(`Setting antenna for '${phy}' txantenna: ${config.txantenna}, rxantenna: ${config.rxantenna}`);
+		system(`iw phy ${phy} set antenna ${config.txantenna} ${config.rxantenna} >/dev/null 2>&1`);
+	}
+	system(`iw phy ${phy} set distance ${config.distance} >/dev/null 2>&1`);
+	system(`iw phy ${phy} set txpower ${config.txpower} >/dev/null 2>&1`);
 
 	if (config.frag)
 		system(`iw phy ${phy} set frag ${config.frag}`);
@@ -120,6 +117,20 @@ function iw_htmode(config) {
 	case "HE20":
 	case "EHT20":
 		return "HT20";
+	case "HT40":
+	case "VHT40":
+	case "HE40":
+	case "EHT40":
+		switch (config.band) {
+		case "2g":
+			return (+config.channel < 7) ? "HT40+" : "HT40-";
+		case "6g":
+			let ch = +config.channel;
+			let c_base = int((ch - 1) / 8) * 8 + 1;
+			return "40 " + (5950 + (c_base + 2) * 5);
+		default:
+			return ((+config.channel / 4) % 2) ? "HT40+" : "HT40-";
+		}
 	case "VHT80":
 	case "HE80":
 	case "EHT80":
@@ -130,18 +141,6 @@ function iw_htmode(config) {
 	case "NONE":
 	case "NOHT":
 		return "NOHT";
-	}
-
-	if (substr(config.htmode, 2) == "40") {
-		switch (config.band) {
-		case "2g":
-			if (+config.channel < 7)
-				return "HT40+";
-			else
-				return "HT40-";
-		default:
-			return ((+config.channel / 4) % 2) ? "HT40+" : "HT40-";
-		}
 	}
 
 	return null;
@@ -160,10 +159,13 @@ function config_add_mesh_params(config, data) {
 function setup() {
 	let data = json(ARGV[3]);
 
-	data.phy = find_phy(data.config, true);
+	let binding = resolve_radio(data.config, true);
+	data.phy = binding.phy;
+	if (binding.radio != null)
+		data.config.radio = binding.radio;
 	if (!data.phy) {
-		log('Bug: PHY is undefined for device');
-		netifd.set_retry(false);
+		log('No PHY for configured radio');
+		netifd.setup_failed('PHY_NOT_FOUND');
 		return 1;
 	}
 	data.phy_suffix = phy_suffix(data.config.radio, ":");
@@ -171,7 +173,6 @@ function setup() {
 	data.ifname_prefix = data.config.ifname_prefix;
 	if (!data.ifname_prefix)
 		data.ifname_prefix = data.phy + data.vif_phy_suffix + "-";
-	let active_ifnames = [];
 
 	log('Starting');
 
@@ -198,14 +199,73 @@ function setup() {
 	}
 	delete config.hwmode;
 
+	// Match the shell backend's channel-list precedence without writing UCI.
+	let chanlist = config.channels ?? config.channel_list ?? config.chanlist;
+	delete config.channels;
+	delete config.channel_list;
+	if (chanlist != null) {
+		let text = type(chanlist) == 'array' ? join(' ', chanlist) : chanlist;
+		config.chanlist = filter(split(text, /[ ,\t]+/), channel => length(channel));
+	}
 	validate('device', config);
-	setup_phy(data.phy, data.config, data.data);
+	let modes = map(values(data.interfaces || {}), v => v.config.mode);
+	let has_ap = 'ap' in modes;
+	let ap_only = has_ap && !length(filter(modes, mode => mode != 'ap'));
+	let plan_ap = ap_only && config.band in [ '2g', '5g', '6g' ] &&
+	              !config.chanbw && !length(config.hostapd_options);
+	let country = uc(config.country_code || '');
+	let effective = plan_ap && country ? wiphy_country(data.phy) : null;
+	if (config.band == '6g' && has_ap && !match(country, /^[A-Z]{2}$/)) {
+		netifd.setup_failed('REGULATORY_COUNTRY_REQUIRED', true);
+		return 1;
+	}
+	if (country) {
+		let already_set = effective == country && wiphy_country() == country;
+		if (!match(country, /^([A-Z]{2}|00)$/) ||
+		    (!already_set && system([ 'iw', 'reg', 'set', country ]))) {
+			netifd.setup_failed('REGULATORY_COUNTRY_FAILED', true);
+			return 1;
+		}
+		config.country_code = country;
+	}
+	let phy;
+	// Shared STA/AP radios follow the supplicant's negotiated channel.
+	// Leave specialized narrow-band and raw hostapd configurations to their owners.
+	if (plan_ap) {
+		if (country) {
+			// The regulatory hint is asynchronous, including on self-managed PHYs.
+			for (let attempt = 0; effective != country && attempt < 30; attempt++) {
+				sleep(100);
+				effective = wiphy_country(data.phy);
+			}
+			if (effective != country) {
+				netifd.setup_failed('REGULATORY_COUNTRY_PENDING', true);
+				return 1;
+			}
+		}
+		phy = wiphy_info(data.phy);
+		let plan = ap_channel_plan(phy, wiphy_band(phy, config.band), config);
+		if (plan.error) {
+			netifd.setup_failed(plan.error, true);
+			return 1;
+		}
+		if (dfs_idle_upgrade_allowed(config))
+			config.dfs_upgrade = {
+				htmode: config.htmode,
+				radio: config.radio,
+				country3: config.country3,
+				acs_exclude_dfs: config.acs_exclude_dfs,
+				min_tx_power: config.min_tx_power,
+			};
+		config.htmode = plan.htmode;
+		config.chanlist = plan.channels ?? config.chanlist;
+		config.channel_plan = plan;
+	}
+	config.channel = config.channel == 'auto' ? 0 : +config.channel;
+	config.frequency = get_channel_frequency(config.band, config.channel);
 
 	let supplicant_mesh;
-	let has_ap = false;
 	let idx = {};
-	let supplicant_data = [];
-	let wdev_data = {};
 
 	for (let k, v in data.interfaces) {
 		let mode = v.config.mode;
@@ -214,17 +274,14 @@ function setup() {
 
 		if (!v.config.ifname)
 			v.config.ifname = data.ifname_prefix + mode + mode_idx;
-		push(active_ifnames, v.config.ifname);
 
 		if (v.config.encryption == 'owe' && v.config.owe_transition) {
 			mode_idx = idx[mode]++;
 			v.config.owe_transition_ifname = data.ifname_prefix + mode + mode_idx;
-			push(active_ifnames, v.config.ifname);
 		}
 
 		switch (mode) {
 		case 'ap':
-			has_ap = true;
 			for (let _, sta in v.stas)
 				validate('station', sta.config);
 			// fallthrough
@@ -234,7 +291,7 @@ function setup() {
 			if (mode != "ap")
 				data.config.noscan = true;
 			validate('iface', v.config);
-			iface.prepare(v.config, data.phy + data.phy_suffix, data.config.num_global_macaddr, data.config.macaddr_base);
+			iface.prepare(v.config);
 			netifd.set_vif(k, v.config.ifname);
 			break;
 		}
@@ -245,21 +302,38 @@ function setup() {
 				break;
 			// fallthrough
 		case 'mesh':
-			supplicant_mesh ??= !system("wpa_supplicant -vmesh");
+			supplicant_mesh ??= (fs.access('/usr/sbin/wpa_supplicant', 'x') && !system("/usr/sbin/wpa_supplicant -vmesh"));
 			if (mode == "mesh" && !supplicant_mesh)
 				break;
 			// fallthrough
 		case 'sta':
 			data.ap_start_disabled = true;
-			let config = supplicant.generate(supplicant_data, data, v);
-			if (mode == "mesh")
-				config_add_mesh_params(config, v.config);
-			continue;
-		case 'monitor':
+			data.channel_follow = true;
+			v.use_supplicant = true;
 			break;
-		default:
+		}
+	}
+
+	let ap = fs.access('/usr/sbin/hostapd', 'x') ? hostapd.prepare(data, phy) : { error: 'HOSTAPD_NOT_FOUND' };
+	let partial = ap.error == 'AP_NO_VALID_BSS' && !ap_only && !data.running;
+	if (has_ap && ap.error && !partial) {
+		netifd.setup_failed(ap.error, true);
+		return 1;
+	}
+
+	setup_phy(data.phy, config, data.data);
+	let supplicant_data = [];
+	let wdev_data = {};
+	for (let k, v in data.interfaces) {
+		let mode = v.config.mode;
+		if (v.use_supplicant) {
+			let network = supplicant.generate(supplicant_data, data, v);
+			if (mode == 'mesh')
+				config_add_mesh_params(network, v.config);
 			continue;
 		}
+		if (!(mode in [ 'adhoc', 'mesh', 'monitor' ]))
+			continue;
 
 		// fallback to wdev setup
 		let config = {
@@ -288,21 +362,21 @@ function setup() {
 		wdev_data[v.config.ifname] = config;
 	}
 
-	for (let ifname in active_ifnames) {
-		if (!wdev_data[ifname])
-			continue;
-
-		let if_config = {
-			[ifname]: wdev_data[ifname]
-		};
-		system(`ucode /usr/share/hostap/wdev.uc ${data.phy}${data.phy_suffix} set_config '${if_config}'`);
-	}
+	system([
+		"ucode", "/usr/share/hostap/wdev.uc", data.phy + data.phy_suffix, "set_config",
+		sprintf("%J", wdev_data),
+		`num_global=${data.config.num_global_macaddr ?? ""}`,
+		`macaddr_base=${data.config.macaddr_base ?? ""}`,
+	]);
 
 	if (fs.access('/usr/sbin/wpa_supplicant', 'x'))
 		supplicant.setup(supplicant_data, data);
 
-	if (fs.access('/usr/sbin/hostapd', 'x'))
-		hostapd.setup(data);
+	let ap_error = ap.error ?? hostapd.setup(data, ap);
+	if (has_ap && ap_error && !partial) {
+		netifd.setup_failed(ap_error);
+		return 1;
+	}
 
 	if (length(supplicant_data) > 0)
 		supplicant.start(data);
@@ -319,7 +393,7 @@ function teardown() {
 		return 0;
 
 	if (!data.data?.phy) {
-		log('Bug: PHY is undefined for device');
+		log('No PHY for configured radio');
 		return 1;
 	}
 

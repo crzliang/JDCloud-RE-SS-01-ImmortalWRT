@@ -9,11 +9,6 @@
 	model = "Luma Home WRTQ-329ACN";
 	compatible = "luma,wrtq-329acn";
 
-	aliases {
-		// TODO: Verify if the ethernet0 alias is needed
-		ethernet0 = &gmac;
-	};
-
 	i2c-gpio {
 		compatible = "i2c-gpio";
 		sda-gpios = <&tlmm 1 (GPIO_ACTIVE_HIGH|GPIO_OPEN_DRAIN)>;
@@ -77,10 +72,6 @@
 };
 
 &prng {
-	status = "okay";
-};
-
-&crypto {
 	status = "okay";
 };
 
@@ -205,10 +196,6 @@
 	pinctrl-names = "default";
 };
 
-&cryptobam {
-	status = "okay";
-};
-
 &gmac {
 	status = "okay";
 };
@@ -299,12 +286,12 @@
 	status = "okay";
 	nvmem-cell-names = "pre-calibration";
 	nvmem-cells = <&precal_art_1000>;
-	qcom,ath10k-calibration-variant = "Luma-WRTQ-329ACN";
+	qcom,calibration-variant = "Luma-WRTQ-329ACN";
 };
 
 &wifi1 {
 	status = "okay";
 	nvmem-cell-names = "pre-calibration";
 	nvmem-cells = <&precal_art_5000>;
-	qcom,ath10k-calibration-variant = "Luma-WRTQ-329ACN";
+	qcom,calibration-variant = "Luma-WRTQ-329ACN";
 };
