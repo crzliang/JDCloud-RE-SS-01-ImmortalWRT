@@ -15,9 +15,12 @@ xiaomi,ax1800)
 cmiot,ax18|\
 zn,m2)
 	ucidef_set_led_netdev "wan" "WAN" "blue:wan" "wan"
-	ucidef_set_led_netdev "wlan2g" "WLAN2G" "blue:wlan2g" "phy1-ap0"
-	ucidef_set_led_netdev "wlan5g" "WLAN5G" "blue:wlan5g" "phy0-ap0"
+	ucidef_set_led_netdev "wlan2g" "WLAN2G" "blue:wlan-2ghz" "phy1-ap0"
+	ucidef_set_led_netdev "wlan5g" "WLAN5G" "blue:wlan-5ghz" "phy0-ap0"
 	ucidef_set_led_netdev "lan" "LAN" "blue:lan" "br-lan"
+	;;
+arista,c-200)
+	ucidef_set_led_netdev "lan1" "LAN1" "green:lan" "lan1" "link"
 	;;
 linksys,mr7350)
 	ucidef_set_led_netdev "lan1-port-link" "LAN1-PORT-LINK" "90000.mdio-1:00:green:lan" "lan1" "link_10 link_100 link_1000"
@@ -51,6 +54,9 @@ netgear,wax610|\
 netgear,wax610y)
 	ucidef_set_led_netdev "lan-port-link" "LAN-PORT-LINK" "green:lan-0" "lan" "link_10 link_100 link_1000 link_2500"
 	ucidef_set_led_netdev "lan-port-traffic" "LAN-PORT-TRAFFIC" "orange:lan-1" "lan" "tx rx link_10 link_100 link_1000 link_2500"
+	;;
+mikrotik,chateau-5g-r17-ax)
+	ucidef_set_led_netdev "eth" "ETH" "green:lan" "br-lan" "tx rx link"
 	;;
 esac
 

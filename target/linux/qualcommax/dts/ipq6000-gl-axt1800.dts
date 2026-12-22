@@ -8,10 +8,6 @@
 	model = "GL.iNet GL-AXT1800";
 	compatible = "glinet,gl-axt1800", "qcom,ipq6018";
 
-	aliases {
-		label-mac-device = &dp1;
-	};
-
 	vcc_sd: regulator-vcc-sd {
 		compatible = "regulator-fixed";
 		regulator-name = "vcc_sd";
@@ -94,31 +90,16 @@
 	};
 
 	sd_pins: sd-pins {
-		data {
+		sd {
 			pins = "gpio62";
-			function = "sd_card";
-			drive-strength = <8>;
+			function = "gpio";
 			bias-pull-up;
 		};
-
-		power {
+		ldo {
 			pins = "gpio66";
 			function = "gpio";
-			drive-strength = <8>;
 			bias-pull-up;
 		};
-	};
-};
-
-&partitions {
-	partition@a00000 {
-		label = "rootfs";
-		reg = <0x00a00000 0x07280000>;
-	};
-
-	partition@7c80000 {
-		label = "log";
-		reg = <0x07c80000 0x00080000>;
 	};
 };
 
@@ -139,37 +120,22 @@
 	bus-width = <4>;
 };
 
-&switch {
-	switch_lan_bmp = <(ESS_PORT2 | ESS_PORT3)>;
-	switch_wan_bmp = <ESS_PORT1>;
-};
-
-&dp1 {
+&swport1 {
 	status = "okay";
-	phy-handle = <&qca8075_0>;
 	label = "wan";
-	nvmem-cells = <&macaddr_wan>;
-	nvmem-cell-names = "mac-address";
 };
 
-&dp2 {
+&swport2 {
 	status = "okay";
-	phy-handle = <&qca8075_1>;
 	label = "lan2";
-	nvmem-cells = <&macaddr_lan>;
-	nvmem-cell-names = "mac-address";
 };
 
-&dp3 {
+&swport3 {
 	status = "okay";
-	phy-handle = <&qca8075_2>;
 	label = "lan1";
-	nvmem-cells = <&macaddr_lan>;
-	nvmem-cell-names = "mac-address";
 };
 
 &wifi {
 	status = "okay";
-	qcom,ath11k-fw-memory-mode = <1>;
-	qcom,ath11k-calibration-variant = "GL-iNet-GL-AXT1800";
+	qcom,calibration-variant = "GL-iNet-GL-AXT1800";
 };

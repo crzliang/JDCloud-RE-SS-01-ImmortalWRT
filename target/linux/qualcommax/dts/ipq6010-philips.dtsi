@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later OR MIT
 
-/dts-v1/;
-
 #include "ipq6018.dtsi"
 #include "ipq6018-ess.dtsi"
 #include "ipq6018-nss.dtsi"
@@ -13,17 +11,17 @@
 
 / {
 	aliases {
+		ethernet1 = &swport2;
+		ethernet2 = &swport3;
+		ethernet3 = &swport4;
+		ethernet4 = &swport5;
+
 		serial0 = &blsp1_uart3;
 
 		led-boot = &led_status_blue;
 		led-failsafe = &led_status_red;
 		led-running = &led_status_green;
 		led-upgrade = &led_status_red;
-
-		ethernet1 = &dp2;
-		ethernet2 = &dp3;
-		ethernet3 = &dp4;
-		ethernet4 = &dp5;
 	};
 
 	chosen {
@@ -44,17 +42,20 @@
 		compatible = "gpio-leds";
 
 		led_status_red: status-red {
-			label = "red:status";
+			color = <LED_COLOR_ID_RED>;
+			function = LED_FUNCTION_STATUS;
 			gpios = <&tlmm 37 GPIO_ACTIVE_HIGH>;
 		};
 
 		led_status_green: status-green {
-			label = "green:status";
+			color = <LED_COLOR_ID_GREEN>;
+			function = LED_FUNCTION_STATUS;
 			gpios = <&tlmm 50 GPIO_ACTIVE_HIGH>;
 		};
 
 		led_status_blue: status-blue {
-			label = "blue:status";
+			color = <LED_COLOR_ID_BLUE>;
+			function = LED_FUNCTION_STATUS;
 			gpios = <&tlmm 35 GPIO_ACTIVE_HIGH>;
 		};
 	};
@@ -69,88 +70,22 @@
 		reg = <0>;
 
 		partitions {
-			compatible = "fixed-partitions";
-			#address-cells = <1>;
-			#size-cells = <1>;
+			compatible = "qcom,smem-part";
+			qcom,smem-flash-id = <0>;
 
-			partition@0 {
-				label = "0:SBL1";
-				reg = <0x00000000 0x000c0000>;
-			};
+			partition-art {
+				compatible = "nvmem-cells";
+				label = "0:art";
 
-			partition@c0000 {
-				label = "0:MIBIB";
-				reg = <0x000c0000 0x00010000>;
-			};
+				nvmem-layout {
+					compatible = "fixed-layout";
+					#address-cells = <1>;
+					#size-cells = <1>;
 
-			partition@d0000 {
-				label = "0:BOOTCONFIG";
-				reg = <0x000d0000 0x00020000>;
-			};
-
-			partition@f0000 {
-				label = "0:BOOTCONFIG1";
-				reg = <0x000f0000 0x00020000>;
-			};
-
-			partition@110000 {
-				label = "0:QSEE";
-				reg = <0x00110000 0x001a0000>;
-			};
-
-			partition@2b0000 {
-				label = "0:QSEE_1";
-				reg = <0x002b0000 0x001a0000>;
-			};
-
-			partition@450000 {
-				label = "0:DEVCFG";
-				reg = <0x00450000 0x00010000>;
-			};
-
-			partition@460000 {
-				label = "0:DEVCFG_1";
-				reg = <0x00460000 0x00010000>;
-			};
-
-			partition@470000 {
-				label = "0:RPM";
-				reg = <0x00470000 0x00040000>;
-			};
-
-			partition@4b0000 {
-				label = "0:RPM_1";
-				reg = <0x004b0000 0x00040000>;
-			};
-
-			partition@4f0000 {
-				label = "0:CDT";
-				reg = <0x004f0000 0x00010000>;
-			};
-
-			partition@500000 {
-				label = "0:CDT_1";
-				reg = <0x00500000 0x00010000>;
-			};
-
-			partition@510000 {
-				label = "0:APPSBLENV";
-				reg = <0x00510000 0x00010000>;
-			};
-
-			partition@520000 {
-				label = "0:APPSBL";
-				reg = <0x00520000 0x000a0000>;
-			};
-
-			partition@5c0000 {
-				label = "0:APPSBL_1";
-				reg = <0x005c0000 0x000a0000>;
-			};
-
-			partition@660000 {
-				label = "0:ART";
-				reg = <0x00660000 0x00040000>;
+					caldata_art_1000: calibration@1000 {
+						reg = <0x1000 0x10000>;
+					};
+				};
 			};
 		};
 	};
@@ -159,9 +94,15 @@
 &sdhc {
 	status = "okay";
 
-	/delete-property/ mmc-hs400-1_8v;
-	mmc-hs200-1_8v;
+	bus-width = <8>;
 	mmc-ddr-1_8v;
+	mmc-hs200-1_8v;
+	non-removable;
+};
+
+&wifi {
+	nvmem-cells = <&caldata_art_1000>;
+	nvmem-cell-names = "calibration";
 };
 
 &mdio {
@@ -173,6 +114,7 @@
 
 	ethernet-phy-package@0 {
 		compatible = "qcom,qca8075-package";
+		qcom,package-mode = "psgmii";
 		#address-cells = <1>;
 		#size-cells = <0>;
 		reg = <0>;
@@ -199,58 +141,60 @@
 	};
 };
 
+&uniphy0 {
+	status = "okay";
+};
+
 &switch {
 	status = "okay";
 
-	switch_lan_bmp = <(ESS_PORT2 | ESS_PORT3 | ESS_PORT4)>;
-	switch_wan_bmp = <ESS_PORT5>;
-	switch_mac_mode = <MAC_MODE_PSGMII>;
+	ports {
+		#address-cells = <1>;
+		#size-cells = <0>;
 
-	qcom,port_phyinfo {
-		port@2 {
-			port_id = <2>;
-			phy_address = <1>;
+		port@0 {
+			reg = <0>;
+			ethernet = <&edma>;
+			phy-mode = "internal";
+
+			fixed-link {
+				speed = <1000>;
+				full-duplex;
+			};
 		};
 
-		port@3 {
-			port_id = <3>;
-			phy_address = <2>;
+		swport2: port@2 {
+			reg = <2>;
+			label = "lan1";
+			phy-handle = <&qca8075_1>;
+			phy-mode = "psgmii";
+			pcs-handle = <&uniphy0 1>;
 		};
 
-		port@4 {
-			port_id = <4>;
-			phy_address = <3>;
+		swport3: port@3 {
+			reg = <3>;
+			label = "lan2";
+			phy-handle = <&qca8075_2>;
+			phy-mode = "psgmii";
+			pcs-handle = <&uniphy0 2>;
 		};
 
-		port@5 {
-			port_id = <5>;
-			phy_address = <4>;
+		swport4: port@4 {
+			reg = <4>;
+			label = "lan3";
+			phy-handle = <&qca8075_3>;
+			phy-mode = "psgmii";
+			pcs-handle = <&uniphy0 3>;
+		};
+
+		swport5: port@5 {
+			reg = <5>;
+			label = "wan";
+			phy-handle = <&qca8075_4>;
+			phy-mode = "psgmii";
+			pcs-handle = <&uniphy0 4>;
 		};
 	};
-};
-
-&dp2 {
-	status = "okay";
-	phy-handle = <&qca8075_1>;
-	label = "lan1";
-};
-
-&dp3 {
-	status = "okay";
-	phy-handle = <&qca8075_2>;
-	label = "lan2";
-};
-
-&dp4 {
-	status = "okay";
-	phy-handle = <&qca8075_3>;
-	label = "lan3";
-};
-
-&dp5 {
-	status = "okay";
-	phy-handle = <&qca8075_4>;
-	label = "wan";
 };
 
 &edma {

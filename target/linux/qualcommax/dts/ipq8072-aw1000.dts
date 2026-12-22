@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later OR MIT
+/* Copyright (c) 2023, Chukun Pan <amadeus@jmu.edu.cn> */
 
 /dts-v1/;
 
@@ -17,20 +18,21 @@
 	compatible = "arcadyan,aw1000", "qcom,ipq8074";
 
 	aliases {
-		serial0 = &blsp1_uart5;
-
 		led-boot = &led_power;
 		led-failsafe = &led_power;
 		led-running = &led_power;
 		led-upgrade = &led_power;
-
-		ethernet0 = &dp1;
-		ethernet1 = &dp2;
-		ethernet2 = &dp3;
-		ethernet3 = &dp4;
-		ethernet4 = &dp6_syn;
-
-		label-mac-device = &dp1;
+		serial0 = &blsp1_uart5;
+		/*
+		 * Aliases as required by u-boot
+		 * to patch MAC addresses
+		 */
+		ethernet0 = &swport1;
+		ethernet1 = &swport2;
+		ethernet2 = &swport3;
+		ethernet3 = &swport4;
+		ethernet4 = &swport6;
+		label-mac-device = &swport1;
 	};
 
 	chosen {
@@ -90,7 +92,7 @@
 		sck-gpios = <&tlmm 18 GPIO_ACTIVE_HIGH>;
 		mosi-gpios = <&tlmm 19 GPIO_ACTIVE_HIGH>;
 
-		led_gpio: gpio {
+		led_gpio: led-gpio@0 {
 			compatible = "fairchild,74hc595";
 			reg = <0>;
 			gpio-controller;
@@ -105,7 +107,8 @@
 		compatible = "gpio-leds";
 
 		led_power: power {
-			label = "green:power";
+			function = LED_FUNCTION_POWER;
+			color = <LED_COLOR_ID_GREEN>;
 			gpios = <&led_gpio 0 GPIO_ACTIVE_HIGH>;
 		};
 
@@ -161,7 +164,6 @@
 		regulator-min-microvolt = <5000000>;
 		regulator-max-microvolt = <5000000>;
 		gpios = <&tlmm 9 GPIO_ACTIVE_LOW>;
-		regulator-boot-on;
 	};
 };
 
@@ -171,7 +173,6 @@
 	nand@0 {
 		reg = <0>;
 
-		nand-ecc-strength = <8>;
 		nand-ecc-step-size = <512>;
 		nand-bus-width = <8>;
 
@@ -183,23 +184,24 @@
 
 &qusb_phy_1 {
 	status = "okay";
-	vdd-supply = <&usb_vbus>;
+};
+
+&usb_1 {
+	vbus-supply = <&usb_vbus>;
 };
 
 &mdio {
 	status = "okay";
-
 	pinctrl-0 = <&mdio_pins>;
 	pinctrl-names = "default";
 	reset-gpios = <&tlmm 37 GPIO_ACTIVE_LOW>;
 
 	ethernet-phy-package@0 {
 		compatible = "qcom,qca8075-package";
+		qcom,package-mode = "qsgmii";
 		#address-cells = <1>;
 		#size-cells = <0>;
 		reg = <0>;
-
-		qcom,package-mode = "qsgmii";
 
 		qca8075_0: ethernet-phy@0 {
 			compatible = "ethernet-phy-ieee802.3-c22";
@@ -243,39 +245,70 @@
 	};
 };
 
+&uniphy0 {
+	status = "okay";
+};
+
+&uniphy2 {
+	status = "okay";
+};
+
 &switch {
 	status = "okay";
 
-	switch_lan_bmp = <(ESS_PORT1 | ESS_PORT2 | ESS_PORT3 | ESS_PORT4)>;
-	switch_wan_bmp = <ESS_PORT6>;
-	switch_mac_mode = <MAC_MODE_QSGMII>;
-	switch_mac_mode2 = <MAC_MODE_SGMII_PLUS>;
+	ports {
+		#address-cells = <1>;
+		#size-cells = <0>;
 
-	qcom,port_phyinfo {
-		port@1 {
-			port_id = <1>;
-			phy_address = <0>;
+		port@0 {
+			reg = <0>;
+			ethernet = <&edma>;
+			phy-mode = "internal";
+
+			fixed-link {
+				speed = <1000>;
+				full-duplex;
+			};
 		};
 
-		port@2 {
-			port_id = <2>;
-			phy_address = <1>;
+		swport1: port@1 {
+			reg = <1>;
+			label = "lan1";
+			phy-handle = <&qca8075_0>;
+			phy-mode = "qsgmii";
+			pcs-handle = <&uniphy0 0>;
 		};
 
-		port@3 {
-			port_id = <3>;
-			phy_address = <2>;
+		swport2: port@2 {
+			reg = <2>;
+			label = "lan2";
+			phy-handle = <&qca8075_1>;
+			phy-mode = "qsgmii";
+			pcs-handle = <&uniphy0 1>;
 		};
 
-		port@4 {
-			port_id = <4>;
-			phy_address = <3>;
+		swport3: port@3 {
+			reg = <3>;
+			label = "lan3";
+			phy-handle = <&qca8075_2>;
+			phy-mode = "qsgmii";
+			pcs-handle = <&uniphy0 2>;
 		};
 
-		port@6 {
-			port_id = <6>;
-			phy_address = <28>;
-			port_mac_sel = "QGMAC_PORT";
+		swport4: port@4 {
+			reg = <4>;
+			label = "lan4";
+			phy-handle = <&qca8075_3>;
+			phy-mode = "qsgmii";
+			pcs-handle = <&uniphy0 3>;
+		};
+
+		swport6: port@6 {
+			reg = <6>;
+			label = "wan";
+			phy-handle = <&qca8081>;
+			phy-mode = "2500base-x";
+			pcs-handle = <&uniphy2 0>;
 		};
 	};
 };
@@ -284,42 +317,7 @@
 	status = "okay";
 };
 
-&dp1 {
-	status = "okay";
-	phy-mode = "qsgmii";
-	phy-handle = <&qca8075_0>;
-	label = "lan1";
-};
-
-&dp2 {
-	status = "okay";
-	phy-mode = "qsgmii";
-	phy-handle = <&qca8075_1>;
-	label = "lan2";
-};
-
-&dp3 {
-	status = "okay";
-	phy-mode = "qsgmii";
-	phy-handle = <&qca8075_2>;
-	label = "lan3";
-};
-
-&dp4 {
-	status = "okay";
-	phy-mode = "qsgmii";
-	phy-handle = <&qca8075_3>;
-	label = "lan4";
-};
-
-&dp6_syn {
-	status = "okay";
-	phy-handle = <&qca8081>;
-	label = "wan";
-};
-
 &wifi {
 	status = "okay";
-	qcom,ath11k-fw-memory-mode = <1>;
-	qcom,ath11k-calibration-variant = "Arcadyan-AW1000";
+	qcom,calibration-variant = "Arcadyan-AW1000";
 };

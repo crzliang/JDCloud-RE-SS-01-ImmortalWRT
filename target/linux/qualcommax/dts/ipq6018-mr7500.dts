@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later OR MIT
+// Copyright 2024 Weikai Kong (priv at pppig236.com)
 
 /dts-v1/;
 
@@ -17,6 +18,7 @@
 	compatible = "linksys,mr7500", "qcom,ipq6018";
 
 	aliases {
+		label-mac-device = &swport5;
 		serial0 = &blsp1_uart3;
 		serial1 = &blsp1_uart2;
 
@@ -24,8 +26,6 @@
 		led-running = &led_system_blue;
 		led-failsafe = &led_system_red;
 		led-upgrade = &led_system_green;
-
-		label-mac-device = &dp5_syn;
 	};
 
 	chosen {
@@ -69,7 +69,7 @@
 			linux,default-trigger = "usbport";
 		};
 
-		led_system_red: system-red {
+		led_system_red: red {
 			color = <LED_COLOR_ID_RED>;
 			function = LED_FUNCTION_INDICATOR;
 			pwms = <&pwm 2 1250000>;
@@ -77,14 +77,14 @@
 			panic-indicator;
 		};
 
-		led_system_green: system-green {
+		led_system_green: green {
 			color = <LED_COLOR_ID_GREEN>;
 			function = LED_FUNCTION_INDICATOR;
 			pwms = <&pwm 3 1250000>;
 			max-brightness = <255>;
 		};
 
-		led_system_blue: system-blue {
+		led_system_blue: blue {
 			color = <LED_COLOR_ID_BLUE>;
 			function = LED_FUNCTION_POWER;
 			pwms = <&pwm 0 1250000>;
@@ -102,7 +102,7 @@
 };
 
 &tlmm {
-	pwm_pins: pwm-pins {
+	pwm_pins: pwm_pinmux {
 		/*LED_B*/
 		mux_0 {
 			pins = "gpio29";
@@ -136,36 +136,21 @@
 		};
 	};
 
-	extcon_usb_pins: extcon-usb-pins {
+	extcon_usb_pins: extcon_usb_pins {
 		pins = "gpio26";
 		function = "gpio";
 		drive-strength = <2>;
 		bias-pull-down;
 	};
 
-	button_pins: button-pins {
-		wps_button {
-			pins = "gpio37";
-			function = "gpio";
-			drive-strength = <8>;
-			bias-pull-up;
-		};
-		reset_button {
-			pins = "gpio56";
-			function = "gpio";
-			drive-strength = <8>;
-			bias-pull-up;
-		};
-	};
-
-	hsuart_pins: hsuart-pins {
+	hsuart_pins: hsuart_pins {
 		pins = "gpio71", "gpio72", "gpio69", "gpio70";
 		function = "blsp1_uart";
 		drive-strength = <8>;
 		bias-disable;
 	};
 
-	btcoex_pins: btcoex-pins {
+	btcoex_pins: btcoex_pins {
 		mux_0 {
 			pins = "gpio51";
 			function = "pta1_1";
@@ -201,12 +186,11 @@
 	status = "okay";
 
 	ethernet-phy-package {
+		compatible = "qcom,qca8075-package";
+		qcom,package-mode = "qsgmii";
 		#address-cells = <1>;
 		#size-cells = <0>;
-		compatible = "qcom,qca8075-package";
 		reg = <0>;
-
-		qcom,package-mode = "qsgmii";
 
 		qca8075_0: ethernet-phy@0 {
 			compatible = "ethernet-phy-ieee802.3-c22";
@@ -307,9 +291,13 @@
 
 	aqr114c: ethernet-phy@8 {
 		reg = <8>;
-		reset-gpios = <&tlmm 77 GPIO_ACTIVE_HIGH>;
+		reset-gpios = <&tlmm 77 GPIO_ACTIVE_LOW>;
+		reset-assert-us = <100000>;
+		reset-deassert-us = <250000>;
 		compatible = "ethernet-phy-ieee802.3-c45";
 		firmware-name = "marvell/AQR114C.cld";
+		nvmem-cells = <&aqr_fw>;
+		nvmem-cell-names = "firmware";
 
 		leds {
 			#address-cells = <1>;
@@ -332,84 +320,85 @@
 	};
 };
 
-&dp1 {
-	status = "okay";
-	label = "lan1";
-	phy-handle = <&qca8075_0>;
-	phy-mode = "qsgmii";
-	nvmem-cells = <&hw_mac_addr 1>;
-	nvmem-cell-names = "mac-address";
-};
-
-&dp2 {
-	status = "okay";
-	label = "lan2";
-	phy-handle = <&qca8075_1>;
-	phy-mode = "qsgmii";
-	nvmem-cells = <&hw_mac_addr 1>;
-	nvmem-cell-names = "mac-address";
-};
-
-&dp3 {
-	status = "okay";
-	label = "lan3";
-	phy-handle = <&qca8075_2>;
-	phy-mode = "qsgmii";
-	nvmem-cells = <&hw_mac_addr 1>;
-	nvmem-cell-names = "mac-address";
-};
-
-&dp4 {
-	status = "okay";
-	label = "lan4";
-	phy-handle = <&qca8075_3>;
-	phy-mode = "qsgmii";
-	nvmem-cells = <&hw_mac_addr 1>;
-	nvmem-cell-names = "mac-address";
-};
-
-&dp5_syn {
-	status = "okay";
-	label = "wan";
-	phy-handle = <&aqr114c>;
-	phy-mode = "usxgmii";
-	nvmem-cells = <&hw_mac_addr 0>;
-	nvmem-cell-names = "mac-address";
-};
-
 &edma {
+	status = "okay";
+};
+
+&uniphy0 {
+	status = "okay";
+};
+
+&uniphy1 {
 	status = "okay";
 };
 
 &switch {
 	status = "okay";
-	switch_lan_bmp = <( ESS_PORT1 | ESS_PORT2 | ESS_PORT3 | ESS_PORT4 )>;
-	switch_wan_bmp = <ESS_PORT5>;
-	switch_mac_mode = <MAC_MODE_QSGMII>;
-	switch_mac_mode1 = <MAC_MODE_USXGMII>;
 
-	qcom,port_phyinfo {
-		port@1 {
-			port_id = <1>;
-			phy_address = <0>;
+	ports {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		port@0 {
+			reg = <0>;
+			ethernet = <&edma>;
+			phy-mode = "internal";
+
+			fixed-link {
+				speed = <1000>;
+				full-duplex;
+			};
 		};
-		port@2 {
-			port_id = <2>;
-			phy_address = <1>;
+
+		swport1: port@1 {
+			reg = <1>;
+			label = "lan1";
+			phy-handle = <&qca8075_0>;
+			phy-mode = "qsgmii";
+			pcs-handle = <&uniphy0 0>;
+			nvmem-cells = <&hw_mac_addr 1>;
+			nvmem-cell-names = "mac-address";
 		};
-		port@3 {
-			port_id = <3>;
-			phy_address = <2>;
+
+		swport2: port@2 {
+			reg = <2>;
+			label = "lan2";
+			phy-handle = <&qca8075_1>;
+			phy-mode = "qsgmii";
+			pcs-handle = <&uniphy0 1>;
+			nvmem-cells = <&hw_mac_addr 1>;
+			nvmem-cell-names = "mac-address";
 		};
-		port@4 {
-			port_id = <4>;
-			phy_address = <3>;
+
+		swport3: port@3 {
+			reg = <3>;
+			label = "lan3";
+			phy-handle = <&qca8075_2>;
+			phy-mode = "qsgmii";
+			pcs-handle = <&uniphy0 2>;
+			nvmem-cells = <&hw_mac_addr 1>;
+			nvmem-cell-names = "mac-address";
 		};
-		port@5 {
-			port_id = <5>;
-			phy_address = <8>;
-			compatible = "ethernet-phy-ieee802.3-c45";
-			ethernet-phy-ieee802.3-c45;
+
+		swport4: port@4 {
+			reg = <4>;
+			label = "lan4";
+			phy-handle = <&qca8075_3>;
+			phy-mode = "qsgmii";
+			pcs-handle = <&uniphy0 3>;
+			nvmem-cells = <&hw_mac_addr 1>;
+			nvmem-cell-names = "mac-address";
+		};
+
+		swport5: port@5 {
+			reg = <5>;
+			label = "wan";
+			phy-handle = <&aqr114c>;
+			phy-mode = "usxgmii";
+			managed = "in-band-status";
+			pcs-handle = <&uniphy1 0>;
+			nvmem-cells = <&hw_mac_addr 0>;
+			nvmem-cell-names = "mac-address";
 		};
 	};
 };
@@ -431,29 +420,40 @@
 
 	nand@0 {
 		reg = <0>;
-		nand-ecc-strength = <4>;
 		nand-ecc-step-size = <512>;
 		nand-bus-width = <8>;
 
 		partitions {
 			compatible = "qcom,smem-part";
-			#address-cells = <1>;
-			#size-cells = <1>;
 
 			partition-0-devinfo {
 				label = "devinfo";
 				read-only;
-				#address-cells = <1>;
-				#size-cells = <1>;
 
 				nvmem-layout {
 					compatible = "ascii-eq-delim-env";
 					#address-cells = <1>;
 					#size-cells = <1>;
 
-					hw_mac_addr: hw-mac-addr {
+					hw_mac_addr: hw_mac_addr {
 						compatible = "mac-base";
 						#nvmem-cell-cells = <1>;
+					};
+				};
+			};
+
+			partition-0-ethphyfw {
+				label = "0:ethphyfw";
+				read-only;
+
+				nvmem-layout {
+					compatible = "fixed-layout";
+					#address-cells = <1>;
+					#size-cells = <1>;
+
+					aqr_fw: firmware@0 {
+						/* Skip the QCOM MBN Header of 40 bytes */
+						reg = <0x28 0x60002>;
 					};
 				};
 			};
@@ -461,9 +461,18 @@
 	};
 };
 
-&dwc_0 {
+&qusb_phy_0 {
+	status = "okay";
+};
+
+&usb3 {
 	#address-cells = <1>;
 	#size-cells = <0>;
+
+	vbus-supply = <&reg_usb_vbus>;
+	dr_mode = "host";
+
+	status = "okay";
 
 	usb3_port1: port@1 {
 		reg = <1>;
@@ -476,16 +485,6 @@
 	};
 };
 
-&qusb_phy_0 {
-	status = "okay";
-	vdd-supply = <&reg_usb_vbus>;
-};
-
-&usb3 {
-	status = "okay";
-	vbus-supply = <&reg_usb_vbus>;
-};
-
 &pcie0 {
 	status = "okay";
 
@@ -494,7 +493,7 @@
 			status = "okay";
 			compatible = "pci17cb,1104";
 			qcom,ath11k-fw-memory-mode = <1>;
-			qcom,ath11k-calibration-variant = "Linksys-MR7500";
+			qcom,calibration-variant = "Linksys-MR7500";
 			reg = <0x00010000 0 0 0 0>;
 		};
 	};
@@ -502,6 +501,5 @@
 
 &wifi {
 	status = "okay";
-	qcom,ath11k-fw-memory-mode = <1>;
-	qcom,ath11k-calibration-variant = "Linksys-MR7500";
+	qcom,calibration-variant = "Linksys-MR7500";
 };

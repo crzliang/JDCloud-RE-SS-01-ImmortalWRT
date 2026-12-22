@@ -11,13 +11,15 @@
 
 / {
 	aliases {
+		serial0 = &blsp1_uart3;
+		serial1 = &blsp1_uart4;
+		serial2 = &blsp1_uart5;
+		label-mac-device = &swport2;
+
 		led-boot = &led_run;
 		led-failsafe = &led_run;
 		led-running = &led_run;
 		led-upgrade = &led_run;
-		serial0 = &blsp1_uart3;
-		serial1 = &blsp1_uart4;
-		serial2 = &blsp1_uart5;
 	};
 
 	chosen {
@@ -65,7 +67,6 @@
 		regulator-max-microvolt = <5000000>;
 		gpios = <&tlmm 0 GPIO_ACTIVE_HIGH>;
 		enable-active-high;
-		regulator-boot-on;
 	};
 };
 
@@ -100,72 +101,17 @@
 &qpic_nand {
 	status = "okay";
 
-	partitions {
-		status = "disabled";
-	};
-
 	nand@0 {
 		reg = <0>;
 
-		nand-ecc-strength = <4>;
 		nand-ecc-step-size = <512>;
 		nand-bus-width = <8>;
 
-		partitions: partitions {
-			compatible = "fixed-partitions";
-			#address-cells = <1>;
-			#size-cells = <1>;
+		partitions {
+			compatible = "qcom,smem-part";
 
-			partition@0 {
-				label = "0:sbl1";
-				reg = <0x00000000 0x00180000>;
-				read-only;
-			};
-
-			partition@180000 {
-				label = "0:mibib";
-				reg = <0x00180000 0x00100000>;
-				read-only;
-			};
-
-			partition@280000 {
-				label = "0:qsee";
-				reg = <0x00280000 0x00380000>;
-				read-only;
-			};
-
-			partition@600000 {
-				label = "0:devcfg";
-				reg = <0x00600000 0x00080000>;
-				read-only;
-			};
-
-			partition@680000 {
-				label = "0:rpm";
-				reg = <0x00680000 0x00080000>;
-				read-only;
-			};
-
-			partition@700000 {
-				label = "0:cdt";
-				reg = <0x00700000 0x00080000>;
-				read-only;
-			};
-
-			partition@780000 {
-				label = "0:appsblenv";
-				reg = <0x00780000 0x00080000>;
-			};
-
-			partition@800000 {
-				label = "0:appsbl";
-				reg = <0x00800000 0x00180000>;
-				read-only;
-			};
-
-			partition@980000 {
+			partition-0-art {
 				label = "0:art";
-				reg = <0x00980000 0x00080000>;
 				read-only;
 
 				nvmem-layout {
@@ -174,27 +120,24 @@
 					#size-cells = <1>;
 
 					macaddr_wan: macaddr@0 {
-						reg = <0x00 0x06>;
+						reg = <0x0 0x6>;
 					};
 
 					macaddr_lan: macaddr@6 {
-						reg = <0x06 0x06>;
+						reg = <0x6 0x6>;
 					};
 				};
-			};
-
-			partition@7d00000 {
-				label = "0:ethphyfw";
-				reg = <0x07d00000 0x00080000>;
-				read-only;
 			};
 		};
 	};
 };
 
 &qusb_phy_0 {
-	vdd-supply = <&reg_usb_vbus>;
 	status = "okay";
+};
+
+&usb3 {
+	vbus-supply = <&reg_usb_vbus>;
 };
 
 &mdio {
@@ -206,6 +149,7 @@
 
 	ethernet-phy-package@0 {
 		compatible = "qcom,qca8075-package";
+		qcom,package-mode = "psgmii";
 		#address-cells = <1>;
 		#size-cells = <0>;
 		reg = <0>;
@@ -240,34 +184,70 @@
 &switch {
 	status = "okay";
 
-	switch_mac_mode = <MAC_MODE_PSGMII>;
+	ports {
+		#address-cells = <1>;
+		#size-cells = <0>;
 
-	qcom,port_phyinfo {
-		port@1 {
-			port_id = <1>;
-			phy_address = <0>;
+		port@0 {
+			reg = <0>;
+			ethernet = <&edma>;
+			phy-mode = "internal";
+
+			fixed-link {
+				speed = <1000>;
+				full-duplex;
+			};
 		};
 
-		port@2 {
-			port_id = <2>;
-			phy_address = <1>;
+		swport1: port@1 {
+			reg = <1>;
+			phy-mode = "psgmii";
+			phy-handle = <&qca8075_0>;
+			pcs-handle = <&uniphy0 0>;
+			nvmem-cells = <&macaddr_wan>;
+			nvmem-cell-names = "mac-address";
 		};
 
-		port@3 {
-			port_id = <3>;
-			phy_address = <2>;
+		swport2: port@2 {
+			reg = <2>;
+			phy-mode = "psgmii";
+			phy-handle = <&qca8075_1>;
+			pcs-handle = <&uniphy0 1>;
+			nvmem-cells = <&macaddr_lan>;
+			nvmem-cell-names = "mac-address";
 		};
 
-		port@4 {
-			port_id = <4>;
-			phy_address = <3>;
+		swport3: port@3 {
+			reg = <3>;
+			phy-mode = "psgmii";
+			phy-handle = <&qca8075_2>;
+			pcs-handle = <&uniphy0 2>;
+			nvmem-cells = <&macaddr_lan>;
+			nvmem-cell-names = "mac-address";
 		};
 
-		port@5 {
-			port_id = <5>;
-			phy_address = <4>;
+		swport4: port@4 {
+			reg = <4>;
+			phy-mode = "psgmii";
+			phy-handle = <&qca8075_3>;
+			pcs-handle = <&uniphy0 3>;
+			nvmem-cells = <&macaddr_lan>;
+			nvmem-cell-names = "mac-address";
+		};
+
+		swport5: port@5 {
+			reg = <5>;
+			phy-mode = "psgmii";
+			phy-handle = <&qca8075_4>;
+			pcs-handle = <&uniphy0 4>;
+			nvmem-cells = <&macaddr_lan>;
+			nvmem-cell-names = "mac-address";
 		};
 	};
+};
+
+&uniphy0 {
+	status = "okay";
 };
 
 &edma {

@@ -342,7 +342,7 @@ static ssize_t hc_tag_show_hwoptions(const u8 *pld, u16 pld_len, char *buf)
 }
 
 static ssize_t hc_wlan_data_bin_read(struct file *filp, struct kobject *kobj,
-				     struct bin_attribute *attr, char *buf,
+				     const struct bin_attribute *attr, char *buf,
 				     loff_t off, size_t count);
 
 static struct hc_wlan_attr {
@@ -652,7 +652,7 @@ static ssize_t hc_attr_show(struct kobject *kobj, struct kobj_attribute *attr,
  * the system.
  */
 static ssize_t hc_wlan_data_bin_read(struct file *filp, struct kobject *kobj,
-				     struct bin_attribute *attr, char *buf,
+				     const struct bin_attribute *attr, char *buf,
 				     loff_t off, size_t count)
 {
 	struct hc_wlan_attr *hc_wattr;

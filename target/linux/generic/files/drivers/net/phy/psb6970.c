@@ -16,7 +16,6 @@
 #include <linux/netdevice.h>
 #include <linux/switch.h>
 #include <linux/phy.h>
-#include <linux/version.h>
 
 #define PSB6970_MAX_VLANS		16
 #define PSB6970_NUM_PORTS		7
@@ -425,15 +424,15 @@ static struct phy_driver psb6970_driver = {
 
 static int __init psb6970_init(void)
 {
-	phy_register_fixup_for_id(PHY_ANY_ID, psb6970_fixup);
-	return phy_driver_register(&psb6970_driver, THIS_MODULE);
+	phy_register_fixup_for_id("MATCH ANY PHY", psb6970_fixup);
+	return phy_drivers_register(&psb6970_driver, 1, THIS_MODULE);
 }
 
 module_init(psb6970_init);
 
 static void __exit psb6970_exit(void)
 {
-	phy_driver_unregister(&psb6970_driver);
+	phy_drivers_unregister(&psb6970_driver, 1);
 }
 
 module_exit(psb6970_exit);

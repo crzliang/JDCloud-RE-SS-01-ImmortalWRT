@@ -11,21 +11,30 @@ ipq60xx_setup_interfaces()
 	local board="$1"
 
 	case "$board" in
-	link,nn6000-v1|\
+	dptech,ap3000-2c|\
 	8devices,mango-dvk|\
-	glinet,gl-axt1800)
+	glinet,gl-axt1800|\
+	link,nn6000-v1)
 		ucidef_set_interfaces_lan_wan "lan1 lan2" "wan"
 		;;
-	alfa-network,ap120c-ax)
+	alfa-network,ap120c-ax|\
+	wallys,dr6018s)
 		ucidef_set_interfaces_lan_wan "lan" "wan"
+		;;
+	arista,c-200)
+		ucidef_set_interface_lan "lan1" "dhcp"
+		;;
+	mikrotik,chateau-5g-r17-ax)
+		# No dedicated WAN port, the uplink is the RG650E modem.
+		ucidef_set_interface_lan "lan1 lan2 lan3 lan4 lan5"
 		;;
 	cambiumnetworks,xe3-4|\
 	netgear,rbs350)
 		ucidef_set_interface_lan "lan1 lan2" "dhcp"
 		;;
-	link,nn6000-v2|\
 	glinet,gl-ax1800|\
 	jdcloud,re-cs-02|\
+	link,nn6000-v2|\
 	linksys,mr7350|\
 	linksys,mr7500|\
 	yuncore,fap650)
@@ -48,10 +57,11 @@ ipq60xx_setup_interfaces()
 	netgear,wax214|\
 	netgear,wax610|\
 	netgear,wax610y|\
-	tplink,eap610od|\
-	tplink,eap620hd-v3|\
-	tplink,eap623od-hd-v1|\
-	tplink,eap625od-hd-v1)
+	tplink,eap610-outdoor|\
+	tplink,eap620-hd-v2|\
+	tplink,eap620-hd-v3|\
+	tplink,eap623-outdoor-hd-v1|\
+	tplink,eap625-outdoor-hd-v1)
 		ucidef_set_interface_lan "lan" "dhcp"
 		;;
 	*)
@@ -72,14 +82,15 @@ ipq60xx_setup_macs()
 		label_mac=$(mtd_get_mac_binary 0:ART 0x12)
 		;;
 	qihoo,360v6)
-		wan_mac=$(mtd_get_mac_ascii factory lanMac)
-		lan_mac=$(macaddr_add "$wan_mac" 1)
-		label_mac=$wan_mac
+		lan_mac=$(mtd_get_mac_ascii factory lanMac)
+		wan_mac=$(macaddr_add "$lan_mac" 1)
+		label_mac=$lan_mac
 		;;
-	tplink,eap610od|\
-	tplink,eap620hd-v3|\
-	tplink,eap623od-hd-v1|\
-	tplink,eap625od-hd-v1)
+	tplink,eap610-outdoor|\
+	tplink,eap620-hd-v2|\
+	tplink,eap620-hd-v3|\
+	tplink,eap623-outdoor-hd-v1|\
+	tplink,eap625-outdoor-hd-v1)
 		lan_mac=$(get_mac_binary /tmp/factory_data/default-mac 0)
 		label_mac=$lan_mac
 		;;
@@ -90,10 +101,24 @@ ipq60xx_setup_macs()
 	[ -n "$label_mac" ] && ucidef_set_label_macaddr $label_mac
 }
 
+DEV_PATH_AHB0=platform/soc@0/c000000.wifi
+DEV_PATH_AHB1=platform/soc@0/c000000.wifi+1
+DEV_PATH_PCIE0=soc@0/20000000.pcie/pci0000:00/0000:00:00.0/0000:01:00.0
+
+ipq60xx_setup_wlan()
+{
+	local ucidef_wlan_path_only=1
+
+	ucidef_add_wlan "$DEV_PATH_AHB0"
+	ucidef_add_wlan "$DEV_PATH_AHB1"
+	ucidef_add_wlan "$DEV_PATH_PCIE0"
+}
+
 board_config_update
 board=$(board_name)
 ipq60xx_setup_interfaces $board
 ipq60xx_setup_macs $board
+ipq60xx_setup_wlan $board
 board_config_flush
 
 exit 0

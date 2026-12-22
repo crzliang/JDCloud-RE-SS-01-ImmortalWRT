@@ -16,13 +16,13 @@
 &sdhc {
 	status = "okay";
 
-	/delete-property/ mmc-hs400-1_8v;
-	mmc-hs200-1_8v;
+	bus-width = <8>;
 	mmc-ddr-1_8v;
+	mmc-hs200-1_8v;
+	non-removable;
 };
 
 &wifi {
 	status = "okay";
-	qcom,ath11k-fw-memory-mode = <1>;
 	qcom,ath11k-calibration-variant = "Redmi-AX5-JDCloud";
 };

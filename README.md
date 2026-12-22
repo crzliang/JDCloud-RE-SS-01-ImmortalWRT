@@ -1,13 +1,15 @@
 # OWRT-ipq60xx-jdcloud_re-ss-01
 
-面向 **JDCloud RE-SS-01（Qualcomm IPQ6000）** 的 ImmortalWrt 自编译固件仓库，保留满血 QCA NSS 硬件加速，并在默认固件基础上加入了 PassWall2、NetBird、MaoFan 主题/仪表盘和简体中文界面。
+面向 **JDCloud RE-SS-01（Qualcomm IPQ6000 / IPQ6018）** 的 ImmortalWrt 自编译固件仓库。当前已适配并编译 **Linux 6.18.67**，采用上游 QCA **PPE/EDMA 有线硬件加速 + NSS Wi-Fi offload** 架构，并保留 PassWall2、NetBird、MaoFan 主题/仪表盘和简体中文界面。
+
+> 当前 6.18.67 已完成完整编译与固件打包；实机启动、有线/无线、PPE/NSS offload 等仍需刷机验证。
 
 ## 分支说明（原始说明）
 
-- `main` 为高通专用，无法编译其他平台，带满血 NSS 驱动。
-- `owrt` 为多平台通用，可编译高通平台，但没有 NSS 驱动。
+- `main` 为高通专用，无法编译其他平台。
+- `owrt` 为多平台通用，可编译高通平台。
 - 原始项目：<https://github.com/VIKINGYFY/immortalwrt>
-- 高通部分源码取自：
+- 高通部分源码参考：
   - <https://github.com/LiBwrt/openwrt-6.x>
   - <https://github.com/qosmio/openwrt-ipq>
   - <https://github.com/King-Of-Knights/openwrt-6.x>
@@ -16,36 +18,37 @@
 
 ### 本仓库与基础项目
 
-| 项目 | 地址 | 说明 |
+| 项目 | 地址/来源 | 说明 |
 |---|---|---|
-| 当前定制仓库 | <https://github.com/billypala/OWRT-ipq60xx-jdcloud_re-ss-01> | 本仓库 origin |
-| 原始 ImmortalWrt 分支 | <https://github.com/VIKINGYFY/immortalwrt> | 基于其 `main`（高通 + NSS）分支快照 |
-| 内核源码 | <https://www.kernel.org/> | Linux **6.12.123**（6.12 LTS） |
-| 内核补丁集参考 | <https://github.com/openwrt/openwrt> `openwrt-25.12` | 同步/适配其 6.12 通用与 qualcommax 补丁集 |
+| 当前定制仓库 | <https://github.com/crzliang/JDCloud-RE-SS-01-ImmortalWRT> | 本仓库 origin |
+| 原始 ImmortalWrt 分支 | <https://github.com/VIKINGYFY/immortalwrt> | 基于其 `main` 分支 |
+| 6.18 内核与高通目标栈 | <https://github.com/VIKINGYFY/immortalwrt> `main`（`5acc510`） | `target/linux/generic`、`target/linux/qualcommax`、PPE/EDMA 驱动、6.18 DTS、6.18 补丁集 |
+| 内核源码 | <https://www.kernel.org/> | **Linux 6.18.67**，SHA256 `5101aecb9198c8153f6915b5f5186333b8e5f01b7f19ae465f39c14dc3a0a54c` |
+| 参考上游 | <https://github.com/openwrt/openwrt>、<https://github.com/immortalwrt/immortalwrt> | OpenWrt/ImmortalWrt 上游代码与 6.18 适配参考 |
 
 ### 软件源（feeds）及固定提交
 
-来源见 [feeds.conf.default](feeds.conf.default)，本次构建实际提交记录在 `feeds.buildinfo`：
+当前 [feeds.conf.default](feeds.conf.default) 已移除旧的 `nss_packages`、`sqm_scripts_nss` feed（6.18 改用上游 `package/qca-nss` 和内核内 PPE/EDMA 驱动）。本次构建实际提交记录在 `feeds.buildinfo`：
 
 | Feed | 仓库 | 固定提交 |
 |---|---|---|
-| nss_packages | <https://github.com/qosmio/nss-packages.git> | `0d970dbf0185e3f53709bd803e8a466598023c57` |
-| sqm_scripts_nss | <https://github.com/qosmio/sqm-scripts-nss.git> | `4b4ed8639229be5e70cf94b73cdf7dbc09e66d5d` |
 | packages | <https://github.com/immortalwrt/packages.git> | `1b1c520da8b5249c6c902e42bf6685c21c5e4d55` |
 | luci | <https://github.com/immortalwrt/luci.git> | `5ee584a3bab1e8766c1adc9e0aae260ee766584d` |
 | routing | <https://github.com/openwrt/routing.git> | `ea8633da9c461a9bdc62a0323439d31180762e03` |
 | telephony | <https://github.com/openwrt/telephony.git> | `06feffc2c154993f555b43756ef7db6dd7e58225` |
 | video | <https://github.com/openwrt/video.git> | `55ed35b106afe87ce287fc5362509460d395a80f` |
 
-### 第三方软件包仓库
+### 第三方与新增核心包来源
 
 | 仓库 | 地址 | 固定提交 / 版本 | 集成位置 |
 |---|---|---|---|
 | PassWall2 | <https://github.com/Openwrt-Passwall/openwrt-passwall2> | `432261c`（`luci-app-passwall2` 26.12.1-r1） | `package/luci-app-passwall2/` |
 | NetBird LuCI | <https://github.com/looong-cat/luci-app-netbird> | `5006f38`（v0.2.2） | `package/luci-app-netbird/` |
 | MaoFan 主题/仪表盘 | <https://github.com/huladabang/luci-theme-maofan> | `b462e42`（v1.3.2） | `package/maofan/` |
+| NSS 固件/Wi-Fi 驱动 | <https://github.com/VIKINGYFY/immortalwrt> `package/qca-nss` | 随上游 `main` | `package/qca-nss/{nss-firmware,nss-wifi-drv}/` |
+| PPE 硬件 QoS | <https://github.com/VIKINGYFY/immortalwrt> `package/network/config/qca-ppe-qos`、`package/emortal/luci-app-qca-ppe-qos` | 20261220 / 20261122 | 已复制进 `package/` |
 
-第三方包已复制进源码树，不依赖公共 SourceForge/官方 snapshot 软件源；公共源与本自编译固件的内核/ABI 不匹配，不能直接混用或 `apk upgrade`。
+第三方包已复制进源码树，不依赖公共 SourceForge/官方 snapshot 软件源；公共源与本自编译固件的内核/ABI 不匹配，不能混用或 `apk upgrade`。
 
 ## 当前固件信息
 
@@ -53,17 +56,46 @@
 |---|---|
 | Target / Subtarget | `qualcommax` / `ipq60xx` |
 | Device | `jdcloud_re-ss-01`（JDCloud RE-SS-01） |
-| 内核 | Linux **6.12.123** |
-| 内核 vermagic | `08ad1c2990b6a2eec7a152e5ac68a01d` |
-| 固件版本标识 | ImmortalWRT SNAPSHOT `r0-010f2ba` |
-| 预装软件包总数 | **324**（上游默认 261 + 本次新增 63） |
-| 镜像文件名 | 自动带内核版本，如 `immortalwrt-k6.12.123-qualcommax-ipq60xx-jdcloud_re-ss-01-squashfs-sysupgrade.bin` |
+| 内核 | Linux **6.18.67** |
+| 内核 vermagic | `116163e822ce18440fe373fee98d2ddf` |
+| 固件构建 revision | `r0-47ca903`（以 `version.buildinfo` / `profiles.json` 为准） |
+| 预装软件包总数 | **314**（63 个功能增强包 + 251 个系统/6.18 基础包） |
+| 镜像文件名 | 自动带内核版本，如 `immortalwrt-k6.18.67-qualcommax-ipq60xx-jdcloud_re-ss-01-squashfs-sysupgrade.bin` |
+| rootfs 内核模块 | 仅 `/lib/modules/6.18.67`（171 个 `.ko`） |
 
-镜像命名由 `include/image.mk` 中的 `IMG_PREFIX` 自动拼接 `k$(LINUX_VERSION)`；升级内核后重新编译，文件名会自动随内核版本变化。镜像内 `manifest` 的 `kernel` 条目、`profiles.json` 中的 `version` / `vermagic` 也同样记录内核版本。
+镜像命名由 `include/image.mk` 的 `IMG_PREFIX` 自动拼接 `k$(LINUX_VERSION)`；镜像内 `manifest` 的 `kernel` 条目与 `profiles.json` 的 `version`/`vermagic` 也记录同一内核版本。
 
-## 新增软件包（63 个）
+## Linux 6.18 架构调整（相对 6.12 构建）
 
-以下为相对上游默认 261 个包新增的 63 个包（新增后共 324 包）。
+6.12 使用的旧 `qca-nss-drv`/`qca-nss-ecm`/`qca-ssdk` + `nss_packages` feed 数据面在 6.18 不再使用，改为上游 `VIKINGYFY/immortalwrt` 6.18 的官方方案：
+
+- **有线数据面**：内核内置原生 `qca_ppe.ko`（`CONFIG_QCOM_80211AX_PPE=y`）+ `qca_edma.ko`（`CONFIG_QCOM_EDMA=y`），由 `qca8k` DSA 交换机驱动和 `qca-ppe-qos` 管理硬件 QoS。
+- **Wi-Fi offload**：`kmod-nss-wifi-drv` + `nss-firmware-ipq60xx`（12.5 固件）+ `ath11k-firmware-ipq6018-ddwrt`，配合 mac80211/ath11k NSS 补丁；服务为 `/etc/init.d/nss-wifi`（默认 `offload=1`）。
+- **mac80211**：升级到 backports **7.2**（`kmod-mac80211 6.18.67.7.2-r84`）并启用 `ATH11K_NSS_WIFI`。
+
+相对 6.12 构建，6.18 manifest 新增 16 个包：
+
+```text
+ath11k-firmware-ipq6018-ddwrt dcb kmod-nft-bridge kmod-nss-wifi-drv
+kmod-sched-act-pedit kmod-sched-act-police kmod-sched-act-vlan kmod-sched-ets
+kmod-sched-flower kmod-sched-mqprio kmod-sched-mqprio-common kmod-sched-prio
+luci-app-qca-ppe-qos luci-i18n-qca-ppe-qos-zh-cn qca-ppe-qos tc-tiny
+```
+
+移除 26 个旧架构包（主要是旧 NSS/SSDK）：
+
+```text
+ath11k-firmware-ipq6018 kmod-qca-ssdk nss-eip-firmware kmod-lib-crc32c kmod-nf-log6
+kmod-qca-nss-crypto kmod-qca-nss-dp kmod-qca-nss-drv kmod-qca-nss-ecm
+kmod-qca-nss-drv-{bridge-mgr,eogremgr,gre,igs,l2tpv2,lag-mgr,map-t,match,mirror,
+pppoe,pptp,qdisc,tun6rd,tunipip6,vlan-mgr,vxlanmgr,wifi-meshmgr}
+```
+
+原有网络接口名保持 `lan1/lan2/lan3/wan`，`/etc/config/network` 及 PassWall2/NetBird/MaoFan 配置可随 sysupgrade 保留；旧的 `/etc/config/ecm` 等 NSS/ECM 专用配置不再生效。
+
+## 功能增强包（63 个）
+
+当前 6.18 镜像完整保留以下 63 个功能及依赖包（其余 251 个为系统与 6.18 基础包）。
 
 ### PassWall2 及依赖（42 个）
 
@@ -73,51 +105,30 @@
 - 运行库/工具：`coreutils`、`coreutils-base64`、`coreutils-nohup`、`coreutils-timeout`、`curl`、`libcurl4`、`libnghttp2-14`、`libbpf1`、`libelf1`、`lua`、`liblua5.1.5`、`libyaml`、`lyaml`、`libuci-lua`、`libubus-lua`、`liblucihttp-lua`、`luci-compat`、`luci-lib-base`、`luci-lib-ip`、`luci-lib-jsonc`、`luci-lib-nixio`、`luci-lua-runtime`、`ucode-mod-lua`
 - 内核模块：`kmod-nft-socket`、`kmod-nft-tproxy`、`kmod-nf-socket`、`kmod-nf-tproxy`、`kmod-inet-diag`、`kmod-netlink-diag`、`kmod-tun`
 
-完整列表：
-
-```text
-chinadns-ng coreutils coreutils-base64 coreutils-nohup coreutils-timeout curl
-geoview ip-full libbpf1 libcurl4 libelf1 liblua5.1.5 liblucihttp-lua
-libnghttp2-14 libubus-lua libuci-lua libyaml lua luci-app-passwall2
-luci-compat luci-i18n-passwall2-zh-cn luci-lib-base luci-lib-ip
-luci-lib-jsonc luci-lib-nixio luci-lua-runtime lyaml resolveip sing-box tcping
-ucode-mod-lua unzip v2ray-geoip v2ray-geosite xray-core
-kmod-inet-diag kmod-netlink-diag kmod-nf-socket kmod-nf-tproxy
-kmod-nft-socket kmod-nft-tproxy kmod-tun
-```
-
 ### NetBird 及依赖（13 个）
 
-- `luci-app-netbird` 0.2.2-r1、`luci-i18n-netbird-zh-cn`
-- `netbird` 0.85.1-r1
-- 内核/网络依赖：`kmod-wireguard`、`kmod-crypto-kpp`、`kmod-crypto-lib-chacha20`、`kmod-crypto-lib-chacha20poly1305`、`kmod-crypto-lib-curve25519`、`kmod-crypto-lib-poly1305`、`conntrack`、`libnetfilter-cthelper`、`libnetfilter-cttimeout`、`libnetfilter-queue`
+- 主程序/翻译：`luci-app-netbird` 0.2.2-r1、`luci-i18n-netbird-zh-cn`
+- `netbird` 0.85.1-r1、`conntrack` 1.4.8-r1
+- 内核/运行库：`kmod-wireguard`、`kmod-crypto-kpp`、`kmod-crypto-lib-chacha20`、`kmod-crypto-lib-chacha20poly1305`、`kmod-crypto-lib-curve25519`、`kmod-crypto-lib-poly1305`、`libnetfilter-cthelper0`、`libnetfilter-cttimeout1`、`libnetfilter-queue1`
 
 ### MaoFan 主题/仪表盘（5 个）
 
-- `luci-theme-maofan` 1.3.2-r1
-- `luci-app-maofan` 1.3.2-r1
-- `maofan-data` 1.3.2-r1
-- `maofan-stun` 1.3.1-r1
-- `nlbwmon`（用于 MaoFan 流量统计；未装时自动回退内核 conntrack 统计）
+- `luci-theme-maofan` 1.3.2-r1、`luci-app-maofan` 1.3.2-r1、`maofan-data` 1.3.2-r1、`maofan-stun` 1.3.1-r1、`nlbwmon` 2025.06.02~29236be6-r2
 
 ### 简体中文界面（3 个）
 
-- `luci-i18n-base-zh-cn`
-- `luci-i18n-firewall-zh-cn`
-- `luci-i18n-package-manager-zh-cn`
-
-（PassWall2、NetBird 的中文翻译包分别列在上面对应分组中；语言由 `CONFIG_LUCI_LANG_zh_Hans=y` 启用。）
+- `luci-i18n-base-zh-cn`、`luci-i18n-firewall-zh-cn`、`luci-i18n-package-manager-zh-cn`（另 PassWall2、NetBird、qca-ppe-qos 的中文翻译随各自包提供）
 
 ## 本地改动与兼容补丁
 
-- 内核由 6.12.71 升级到 **6.12.123**；`target/linux/qualcommax/config-6.12` 由 `make kernel_oldconfig` 更新。
-- `target/linux/generic` 与 `target/linux/qualcommax/patches-6.12` 采用官方 OpenWrt `openwrt-25.12` 刷新后的补丁栈，并保留/重定位了本机型的 NSS 补丁；旧 PassWall 已替换为 PassWall2（不再包含 `luci-app-passwall`）。
-- NSS 驱动适配新内核 API：`netns_local` → `netns_immutable`（`qca-nss-clients` 与 nat46）。
-- `mac80211`：加入 `310-backports-handle-sk_requests_wifi_status-upstream-backport.patch`，移除已不适用的 `210-wireless_netns_local_backport.patch`。
-- `sing-box`：默认关闭 `SING_BOX_BUILD_NAIVE_OUTBOUND`，避免拉取 Chromium/libcronet/clang。
-- ucode 主机编译：`package/utils/ucode/patches/130-fix-const-warnings-for-glibc.patch` 修复新 glibc 下 `-Werror=discarded-qualifiers`。
-- LuCI 当前 feed 与新 ucode 版本差：本地 `feeds/luci/luci.mk` 中 `LUCI_UT_MIN_UCODE` 临时下调为 `2026.01.01`（若重新执行 `feeds update` 需重新处理）。
-- 产物文件名带内核版本：`include/image.mk` 中 `IMG_PREFIX` 加入 `k$(LINUX_VERSION)`。
+- **内核**：`target/linux/generic`、`target/linux/qualcommax` 同步自上游 `VIKINGYFY/immortalwrt` 6.18 栈，包含 6.18.67 补丁集、原生 PPE/EDMA 驱动、6.18 版 `ipq6000-re-ss-01.dts`（PPE/EDMA 节点）及 base-files；`KERNEL_PATCHVER:=6.18`。
+- **mac80211**：同步上游 backports 7.2 与 NSS Wi-Fi 补丁（`package/kernel/mac80211`）。
+- **核心包同步**：`package/kernel/linux`、`package/kernel/gpio-button-hotplug`、`package/kernel/nat46`、`package/firmware/ath11k-firmware` 同步上游 6.18 版本；新增 `package/qca-nss`、`package/network/config/qca-ppe-qos`、`package/emortal/luci-app-qca-ppe-qos`。
+- **移除旧架构**：删除旧 `package/kernel/qca-ssdk`、旧 `nss_packages`/`sqm_scripts_nss` feed 及旧 6.12 NSS ECM 补丁；保留 `package/kernel/qca-nss-dp` 仅为兼容旧源码目录但未选中进入固件。
+- **6.18 symvers 修复**：`include/kernel.mk` 的 `collect_module_symvers` 增加按 `modules.order` 匹配 `Module.symvers`（6.18 modpost 输出模块 basename），确保 `ath11k.ko` 能解析 `nss-wifi-drv` 导出的 `nss_wifi_*` 符号。
+- **qca-ppe-qos 依赖**：启用 `kmod-sched-act-pedit`、`kmod-sched-ets` 等调度模块。
+- **镜像文件名带内核版本**：`include/image.mk` 在 `IMG_PREFIX` 中加入 `k$(LINUX_VERSION)`。
+- **功能包本地补丁**：`package/utils/ucode/patches/130-fix-const-warnings-for-glibc.patch`；`feeds/luci/luci.mk` 的 `LUCI_UT_MIN_UCODE=2026.01.01`；`feeds/packages/net/sing-box/Makefile` 默认关闭 `SING_BOX_BUILD_NAIVE_OUTBOUND`（后两项在 `feeds/` 内，重新拉取 feeds 后需重新应用）。
 
 ## 编译方法
 
@@ -127,10 +138,10 @@ kmod-nft-socket kmod-nft-tproxy kmod-tun
 ./scripts/feeds install -a
 
 # 选择 Target: qualcommax / ipq60xx / JDCloud RE-SS-01
-# 并勾选上述软件包（当前 .config 已包含）
+# 建议从当前 .config 开始；主要新增包：qca-ppe-qos、luci-app-qca-ppe-qos、
+# kmod-nss-wifi-drv、ath11k-firmware-ipq6018-ddwrt、完整 PassWall2/NetBird/MaoFan 配置
 make defconfig
 
-# 下载并编译（按 CPU 核数调整 -j）
 make -j8 download
 make -j4
 
@@ -141,29 +152,39 @@ unshare --user --map-root-user make -j4
 
 ## 产物与刷写
 
-输出目录：`bin/targets/qualcommax/ipq60xx/`
+输出目录：`bin/targets/qualcommax/ipq60xx/`（以下为当前 6.18.67 构建；旧 6.12.123 产物仅留在本地备份）
 
-- `immortalwrt-k<内核版本>-qualcommax-ipq60xx-jdcloud_re-ss-01-squashfs-sysupgrade.bin`：已有相同/兼容系统时 `sysupgrade`（默认保留配置）
-- `immortalwrt-k<内核版本>-qualcommax-ipq60xx-jdcloud_re-ss-01-squashfs-factory.bin`：首次刷机/U-Boot 恢复
-- `immortalwrt-k<内核版本>-qualcommax-ipq60xx-jdcloud_re-ss-01-initramfs-uImage.itb`：initramfs/救援
-- `sha256sums`、`*.manifest`、`profiles.json`
+| 文件 | SHA256 |
+|---|---|
+| `immortalwrt-k6.18.67-qualcommax-ipq60xx-jdcloud_re-ss-01-squashfs-sysupgrade.bin`（约 60 MB，已有系统升级） | `b5fa501e7ebd4d7cd7ad67d7b6ca18a6846e70ad9661a5e4401aac6fd801f7d0` |
+| `immortalwrt-k6.18.67-qualcommax-ipq60xx-jdcloud_re-ss-01-squashfs-factory.bin`（约 60 MB，首次刷入/U-Boot 恢复） | `1826d38819f9d3711099bb42a5f5768c82b719bb428dd64d715562b3ebf3a47b` |
+| `immortalwrt-k6.18.67-qualcommax-ipq60xx-jdcloud_re-ss-01-initramfs-uImage.itb`（约 61 MB） | `743c1472acdfcc6e053e4f4b3479c2ea9cb6e582dcf4d608166331c27947e571` |
+
+另附 `sha256sums`、`*.manifest`、`profiles.json`、`config.buildinfo`、`feeds.buildinfo`、`version.buildinfo`。
 
 ```sh
-scp bin/targets/qualcommax/ipq60xx/immortalwrt-k6.12.123-qualcommax-ipq60xx-jdcloud_re-ss-01-squashfs-sysupgrade.bin root@192.168.1.1:/tmp/
+scp bin/targets/qualcommax/ipq60xx/immortalwrt-k6.18.67-qualcommax-ipq60xx-jdcloud_re-ss-01-squashfs-sysupgrade.bin root@192.168.1.1:/tmp/
 ssh root@192.168.1.1
-sha256sum /tmp/immortalwrt-k6.12.123-qualcommax-ipq60xx-jdcloud_re-ss-01-squashfs-sysupgrade.bin
-sysupgrade -v /tmp/immortalwrt-k6.12.123-qualcommax-ipq60xx-jdcloud_re-ss-01-squashfs-sysupgrade.bin
+sha256sum /tmp/immortalwrt-k6.18.67-qualcommax-ipq60xx-jdcloud_re-ss-01-squashfs-sysupgrade.bin
+# b5fa501e7ebd4d7cd7ad67d7b6ca18a6846e70ad9661a5e4401aac6fd801f7d0
+sysupgrade -v /tmp/immortalwrt-k6.18.67-qualcommax-ipq60xx-jdcloud_re-ss-01-squashfs-sysupgrade.bin
 ```
 
 刷后检查：
 
 ```sh
-uname -a                                # Linux ... 6.12.123
-ubus call system board                  # kernel 6.12.123, target qualcommax/ipq60xx
-apk info --manifest | wc -l             # 324
-apk info -e luci-app-passwall2 luci-app-netbird luci-theme-maofan \
+uname -a                                # Linux ... 6.18.67
+ubus call system board                  # kernel 6.18.67, target qualcommax/ipq60xx
+apk info --manifest | wc -l             # 314
+apk info -e luci-app-passwall2 luci-app-netbird luci-theme-maofan qca-ppe-qos \
+  luci-app-qca-ppe-qos kmod-nss-wifi-drv nss-firmware ath11k-firmware-ipq6018-ddwrt \
   luci-i18n-base-zh-cn xray-core sing-box netbird
-lsmod | grep -E 'qca_nss|ecm|mac80211|ath11k|wireguard|^tun|nft_socket'
+lsmod | grep -E 'nss-wifi|mac80211|ath11k|qca8k|wireguard|tun'
+# 有线 offload 驱动为内置，查看：
+ls /lib/modules/6.18.67/modules.builtin | grep -E 'qca_ppe|qca_edma'
+# 服务状态：
+/etc/init.d/nss-wifi status
+/etc/init.d/qca-ppe-qos status
 ```
 
 可选启用语言/主题：
@@ -178,5 +199,7 @@ rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache
 
 ## 说明
 
+- 6.18 使用上游当前的 PPE/EDMA + NSS Wi-Fi 架构，不是 6.12 上的旧 QCA NSS ECM 数据面；不要同时安装旧 `qca-nss-drv`/`qca-nss-ecm` 包。
 - 本仓库产物只使用同一次编译产物与本地 APK；不要使用官方 25.12.2 / snapshot 软件源混装内核模块或执行 `apk upgrade`。
-- 本仓库的 `SNAPSHOT` 是自编译版本标签，不自动滚动更新；实际代码/内核/软件包版本固定记录在 `feeds.buildinfo`、`version.buildinfo`、`*.manifest` 与 `profiles.json` 中。
+- 本仓库的 `SNAPSHOT` 是自编译版本标签，不自动滚动更新；实际代码/内核/软件包版本记录在 `feeds.buildinfo`、`version.buildinfo`、`*.manifest` 与 `profiles.json` 中。
+- 6.18.67 已完成编译、rootfs 校验与镜像打包；首次上机请先确认启动、网络（lan1-lan3/wan）、无线、PPE 硬件加速、NSS Wi-Fi offload 及 USB 功能，再作为正式版本发布。

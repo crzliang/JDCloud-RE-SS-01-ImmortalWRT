@@ -12,28 +12,36 @@ ipq807x_setup_interfaces()
 
 	case "$board" in
 	aliyun,ap8220|\
-	cmcc,rm2-6|\
 	edgecore,eap102|\
 	tcl,linkhub-hh500v|\
 	tplink,deco-x80-5g|\
-	verizon,cr1000a|\
 	yuncore,ax880|\
 	zte,mf269|\
 	zte,mf269-stock)
 		ucidef_set_interfaces_lan_wan "lan" "wan"
 		;;
-	asus,rt-ax89x)
-		ucidef_set_interfaces_lan_wan "10g-sfp 10g-copper lan1 lan2 lan3 lan4 lan5 lan6 lan7 lan8" "wan"
+	arista,c-230|\
+	arista,c-260|\
+	arista,c-360)
+		ucidef_set_interface_lan "lan1 lan2" "dhcp"
+		;;
+	asus,rt-ax89x-b1|\
+	asus,rt-ax89x-b2)
+		ucidef_set_interfaces_lan_wan "lan1 lan2 lan3 lan4 lan5 lan6 lan7 lan8 10g-sfp 10g-copper" "wan"
 		;;
 	arcadyan,aw1000|\
 	buffalo,wxr-5950ax12|\
 	dynalink,dl-wrx36|\
 	linksys,mx5300|\
 	linksys,mx8500|\
+	netgear,rbr850|\
 	xiaomi,ax9000|\
 	xiaomi,ax9000-stock|\
 	zbtlink,zbt-z800ax)
 		ucidef_set_interfaces_lan_wan "lan1 lan2 lan3 lan4" "wan"
+		;;
+	cmcc,rm2-6)
+		ucidef_set_interfaces_lan_wan "lan plc" "wan"
 		;;
 	compex,wpq873|\
 	linksys,homewrk|\
@@ -45,6 +53,7 @@ ipq807x_setup_interfaces()
 	redmi,ax6|\
 	redmi,ax6-stock|\
 	spectrum,sax1v1k|\
+	verizon,cr1000a|\
 	xiaomi,ax3600|\
 	xiaomi,ax3600-stock)
 		ucidef_set_interfaces_lan_wan "lan1 lan2 lan3" "wan"
@@ -52,12 +61,15 @@ ipq807x_setup_interfaces()
 	edimax,cax1800|\
 	netgear,wax218|\
 	netgear,wax620|\
-	tplink,eap620hd-v1|\
-	tplink,eap660hd-v1)
+	tplink,eap620-hd-v1|\
+	tplink,eap660-hd-v1)
 		ucidef_set_interface_lan "lan" "dhcp"
 		;;
 	netgear,rax120v2)
 		ucidef_set_interfaces_lan_wan "lan1 lan2 lan3 lan4 lan5" "wan"
+		;;
+	netgear,rbs850)
+		ucidef_set_interface_lan "lan1 lan2 lan3 lan4" "dhcp"
 		;;
 	netgear,sxr80|\
 	netgear,sxs80)
@@ -69,6 +81,9 @@ ipq807x_setup_interfaces()
 		;;
 	qnap,301w)
 		ucidef_set_interfaces_lan_wan "lan1 lan2 lan3 lan4 10g-2" "10g-1"
+		;;
+	tplink,tl-er2260t)
+		ucidef_set_interfaces_lan_wan "ge1 ge2 ge3 ge4 10ge2" "10ge1"
 		;;
 	zyxel,nbg7815)
 		ucidef_set_interfaces_lan_wan "lan1 lan2 lan3 lan4 10g" "wan"
@@ -107,8 +122,8 @@ ipq807x_setup_macs()
 		lan_mac=$(macaddr_add $label_mac 1)
 		wan_mac=$label_mac
 		;;
-	tplink,eap620hd-v1|\
-	tplink,eap660hd-v1)
+	tplink,eap620-hd-v1|\
+	tplink,eap660-hd-v1)
 		lan_mac=$(get_mac_binary /tmp/factory_data/default-mac 0)
 		label_mac=$lan_mac
 		;;
@@ -124,11 +139,6 @@ ipq807x_setup_macs()
 		label_mac=$(get_mac_label_dt)
 		lan_mac=$label_mac
 		;;
-	verizon,cr1000a)
-		wan_mac=$(mmc_get_mac_ascii 0:APPSBLENV baseMAC)
-		lan_mac=$(macaddr_add "$wan_mac" 1)
-		label_mac=$wan_mac
-		;;
 	esac
 
 	[ -n "$lan_mac" ] && ucidef_set_interface_macaddr "lan" $lan_mac
@@ -136,10 +146,42 @@ ipq807x_setup_macs()
 	[ -n "$label_mac" ] && ucidef_set_label_macaddr $label_mac
 }
 
+DEV_PATH_AHB0=platform/soc@0/c000000.wifi
+DEV_PATH_AHB1=platform/soc@0/c000000.wifi+1
+DEV_PATH_PCIE0=soc@0/20000000.pcie/pci0000:00/0000:00:00.0/0000:01:00.0
+DEV_PATH_PCIE1=soc@0/10000000.pcie/pci0001:00/0001:00:00.0/0001:01:00.0
+
+ipq807x_setup_wlan()
+{
+	local ucidef_wlan_path_only=1
+
+	ucidef_add_wlan "$DEV_PATH_AHB0"
+	ucidef_add_wlan "$DEV_PATH_AHB1"
+
+	case "$1" in
+	arista,c-360)
+		ucidef_add_wlan "$DEV_PATH_PCIE1"
+		ucidef_add_wlan "$DEV_PATH_PCIE0"
+		;;
+	linksys,mx5300)
+		ucidef_add_wlan "$DEV_PATH_PCIE1"
+		;;
+	xiaomi,ax9000|\
+	xiaomi,ax9000-stock)
+		ucidef_add_wlan "$DEV_PATH_PCIE0"
+		ucidef_add_wlan "$DEV_PATH_PCIE1"
+		;;
+	*)
+		ucidef_add_wlan "$DEV_PATH_PCIE0"
+		;;
+	esac
+}
+
 board_config_update
 board=$(board_name)
 ipq807x_setup_interfaces $board
 ipq807x_setup_macs $board
+ipq807x_setup_wlan $board
 board_config_flush
 
 exit 0
