@@ -1,0 +1,14 @@
+--- a/drivers/net/bonding/bond_main.c
++++ b/drivers/net/bonding/bond_main.c
+@@ -5945,9 +5945,9 @@
+ 	case BOND_MODE_8023AD:
+ 		if (bond_should_broadcast_neighbor(skb, dev))
+ 			return bond_xmit_broadcast(skb, dev, false);
+-		fallthrough;
+-	case BOND_MODE_XOR:
+ 		return bond_3ad_xor_xmit(skb, dev);
++	case BOND_MODE_XOR:
++		return bond_xmit_xor(skb, dev); /* QCA NSS ECM bonding support */
+ 	case BOND_MODE_BROADCAST:
+ 		return bond_xmit_broadcast(skb, dev, true);
+ 	case BOND_MODE_ALB:
