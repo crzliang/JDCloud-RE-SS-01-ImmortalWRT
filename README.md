@@ -2,7 +2,7 @@
 
 面向 **JDCloud RE-SS-01（Qualcomm IPQ6000 / IPQ6018）** 的 ImmortalWrt 自编译固件仓库。当前已适配并编译 **Linux 6.18.67**，采用上游 QCA **PPE/EDMA 有线硬件加速 + NSS Wi-Fi offload** 架构，并保留 PassWall2、NetBird、MaoFan 主题/仪表盘和简体中文界面。
 
-> 当前 6.18.67 已基于合并上游 `owrt` 后的 `main` 完成完整编译与固件打包；实机启动、有线/无线、PPE/NSS offload 等仍需刷机验证。
+> 当前 6.18.67 已基于合并上游 `owrt` 后的 `main` 完成完整编译、固件打包并已实机刷入；首次使用或后续升级前建议确认启动、有线/无线、PPE/NSS offload 等基础功能。
 
 ## 分支说明（原始说明）
 
@@ -217,4 +217,4 @@ rm -rf /tmp/luci-indexcache* /tmp/luci-modulecache
 - 6.18 使用上游当前的 PPE/EDMA + NSS Wi-Fi 架构，不是 6.12 上的旧 QCA NSS ECM 数据面；不要同时安装旧 `qca-nss-drv`/`qca-nss-ecm` 包。
 - 本仓库产物只使用同一次编译产物与本地 APK；不要使用官方 25.12.2 / snapshot 软件源混装内核模块或执行 `apk upgrade`。
 - 本仓库的 `SNAPSHOT` 是自编译版本标签，不自动滚动更新；实际代码/内核/软件包版本记录在 `feeds.buildinfo`、`version.buildinfo`、`*.manifest` 与 `profiles.json` 中。
-- 6.18.67 已完成编译、rootfs 校验与镜像打包；首次上机请先确认启动、网络（lan1-lan3/wan）、无线、PPE 硬件加速、NSS Wi-Fi offload 及 USB 功能，再作为正式版本发布。
+- 6.18.67 已完成编译、rootfs 校验、镜像打包并已实机刷入；首次使用或后续升级前建议确认启动、网络（lan1-lan3/wan）、无线、PPE 硬件加速、NSS Wi-Fi offload 及 USB 功能。
